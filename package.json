@@ -10,8 +10,12 @@
     "format": "prettier --write src index.html"
   },
   "devDependencies": {
+    "@types/three": "^0.187.0",
     "prettier": "^3.9.10",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
+  },
+  "dependencies": {
+    "three": "^0.187.0"
   }
 }
