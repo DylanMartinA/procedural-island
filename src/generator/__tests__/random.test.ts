@@ -40,3 +40,27 @@ describe('createRng', () => {
     }
   })
 })
+
+describe('range', () => {
+  it('stays in [min, max) and covers the span', () => {
+    const rng = createRng(7)
+    const values = Array.from({ length: 10000 }, () => rng.range(-5, 3))
+    expect(Math.min(...values)).toBeGreaterThanOrEqual(-5)
+    expect(Math.max(...values)).toBeLessThan(3)
+    expect(Math.min(...values)).toBeLessThan(-4.9)
+    expect(Math.max(...values)).toBeGreaterThan(2.9)
+  })
+})
+
+describe('int', () => {
+  it('returns integers including both ends', () => {
+    const rng = createRng(7)
+    const values = Array.from({ length: 1000 }, () => rng.int(-2, 2))
+    expect(new Set(values)).toEqual(new Set([-2, -1, 0, 1, 2]))
+  })
+
+  it('returns min when min equals max', () => {
+    const rng = createRng(7)
+    for (let i = 0; i < 100; i++) expect(rng.int(4, 4)).toBe(4)
+  })
+})

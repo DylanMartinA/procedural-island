@@ -12,5 +12,14 @@ export function createRng(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 
-  return { next }
+  function range(min: number, max: number) {
+    return min + next() * (max - min)
+  }
+
+  // inclusive of both ends, unlike range
+  function int(min: number, max: number) {
+    return min + Math.floor(next() * (max - min + 1))
+  }
+
+  return { next, range, int }
 }
