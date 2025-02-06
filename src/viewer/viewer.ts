@@ -1,6 +1,8 @@
 import {
   Color,
+  DirectionalLight,
   GridHelper,
+  HemisphereLight,
   PerspectiveCamera,
   Scene,
   WebGLRenderer,
@@ -18,6 +20,13 @@ export function startViewer() {
   const scene = new Scene()
   scene.background = new Color('#1b1f27')
   scene.add(new GridHelper(20, 20))
+
+  // warm ground color so the underside reads as earth instead of going flat grey
+  scene.add(new HemisphereLight('#dcecff', '#6b5844', 1.5))
+
+  const sun = new DirectionalLight('#fff3e0', 2.5)
+  sun.position.set(8, 14, 6)
+  scene.add(sun)
 
   const camera = new PerspectiveCamera(
     45,
