@@ -23,3 +23,5 @@ export function createRng(seed: number) {
 
   return { next, range, int }
 }
+
+export type Rng = ReturnType<typeof createRng>
