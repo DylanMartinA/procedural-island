@@ -7,6 +7,10 @@ export type Point2 = { x: number; y: number }
 // bumps. 0.8 was already getting wiggly, 0.5 mostly gave lumpy circles
 const OUTLINE_NOISE_FREQUENCY = 0.65
 
+// noise reaches about -1, so any irregularity past 1 can push a point through
+// the center and flip that part of the outline inside out
+const MIN_RADIUS_FRACTION = 0.25
+
 export function generateFootprint(
   rng: Rng,
   baseRadius: number,
@@ -25,7 +29,10 @@ export function generateFootprint(
       cos * OUTLINE_NOISE_FREQUENCY,
       sin * OUTLINE_NOISE_FREQUENCY,
     )
-    const radius = baseRadius * (1 + irregularity * offset)
+    const radius = Math.max(
+      baseRadius * (1 + irregularity * offset),
+      baseRadius * MIN_RADIUS_FRACTION,
+    )
     outline.push({ x: cos * radius, y: sin * radius })
   }
   return outline
