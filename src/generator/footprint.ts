@@ -9,7 +9,7 @@ const OUTLINE_NOISE_FREQUENCY = 0.65
 
 // noise reaches about -1, so any irregularity past 1 can push a point through
 // the center and flip that part of the outline inside out
-const MIN_RADIUS_FRACTION = 0.25
+export const MIN_RADIUS_FRACTION = 0.25
 
 export function generateFootprint(
   rng: Rng,
