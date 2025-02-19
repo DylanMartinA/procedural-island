@@ -1,13 +1,18 @@
 // temporary debug views, removed once the island mesh renders
 
 import {
+  BufferAttribute,
+  BufferGeometry,
   DataTexture,
   DoubleSide,
+  LineBasicMaterial,
+  LineLoop,
   Mesh,
   MeshBasicMaterial,
   PlaneGeometry,
   SRGBColorSpace,
 } from 'three'
+import { generateFootprint } from '../generator/footprint'
 import { createNoise2D } from '../generator/noise'
 import { createRng } from '../generator/random'
 
@@ -44,4 +49,30 @@ export function createNoisePlane(seed: number) {
   // just under the grid so the two don't z-fight
   plane.position.y = -0.01
   return plane
+}
+
+const FOOTPRINT_RADIUS = 6
+const FOOTPRINT_IRREGULARITY = 0.35
+const FOOTPRINT_POINTS = 64
+
+export function createFootprintLine(seed: number) {
+  const outline = generateFootprint(
+    createRng(seed),
+    FOOTPRINT_RADIUS,
+    FOOTPRINT_IRREGULARITY,
+    FOOTPRINT_POINTS,
+  )
+
+  // footprint x/y lie on the ground plane, which is x/z in three. lifted a
+  // little so it doesn't z-fight with the grid
+  const positions = new Float32Array(outline.length * 3)
+  outline.forEach((point, index) => {
+    positions[index * 3] = point.x
+    positions[index * 3 + 1] = 0.02
+    positions[index * 3 + 2] = point.y
+  })
+
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(positions, 3))
+  return new LineLoop(geometry, new LineBasicMaterial({ color: '#ff8a3d' }))
 }
