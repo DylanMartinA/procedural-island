@@ -1,8 +1,13 @@
 import type { Point2 } from './footprint'
+import { createNoise2D } from './noise'
+import type { Rng } from './random'
 
 const PLATEAU_HEIGHT = 1.2
 // outer fraction of the radius that slopes from the plateau down to the rim
 const EDGE_BAND = 0.3
+const HEIGHT_NOISE_FREQUENCY = 0.25
+// kept below PLATEAU_HEIGHT so the noise can't pull the interior under the rim
+const HEIGHT_NOISE_AMPLITUDE = 0.5
 
 export type RingLayout = {
   center: Point2
@@ -33,13 +38,24 @@ export function buildRingLayout(
   return { center: { x: 0, y: 0 }, rings }
 }
 
-export function topSurfaceHeights(layout: RingLayout): RingHeights {
+export function topSurfaceHeights(layout: RingLayout, rng: Rng): RingHeights {
+  const noise = createNoise2D(rng)
+
+  // the noise is scaled by the falloff too, so the rim stays pinned at 0
+  function heightAt(point: Point2, falloff: number) {
+    const bumps = noise(
+      point.x * HEIGHT_NOISE_FREQUENCY,
+      point.y * HEIGHT_NOISE_FREQUENCY,
+    )
+    return falloff * (PLATEAU_HEIGHT + HEIGHT_NOISE_AMPLITUDE * bumps)
+  }
+
   const ringCount = layout.rings.length
   return {
-    center: PLATEAU_HEIGHT * edgeFalloff(0),
+    center: heightAt(layout.center, edgeFalloff(0)),
     rings: layout.rings.map((ring, index) => {
       const falloff = edgeFalloff((index + 1) / ringCount)
-      return ring.map(() => PLATEAU_HEIGHT * falloff)
+      return ring.map((point) => heightAt(point, falloff))
     }),
   }
 }
