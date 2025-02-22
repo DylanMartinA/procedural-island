@@ -1,0 +1,72 @@
+import type { Point2 } from './footprint'
+import type { RingHeights, RingLayout } from './topSurface'
+
+export type MeshArrays = {
+  positions: Float32Array
+  indices: Uint32Array
+}
+
+// vertex 0 is the center, then each ring from the inside out, point 0 first
+export function buildTopSurfaceMesh(
+  layout: RingLayout,
+  heights: RingHeights,
+): MeshArrays {
+  const ringCount = layout.rings.length
+  const pointCount = layout.rings[0].length
+
+  function ringVertex(ring: number, point: number) {
+    return 1 + ring * pointCount + point
+  }
+
+  const positions = new Float32Array((1 + ringCount * pointCount) * 3)
+  writeVertex(positions, 0, layout.center, heights.center)
+  layout.rings.forEach((ring, ringIndex) => {
+    ring.forEach((point, pointIndex) => {
+      const height = heights.rings[ringIndex][pointIndex]
+      writeVertex(positions, ringVertex(ringIndex, pointIndex), point, height)
+    })
+  })
+
+  // a center fan plus two triangles per quad between neighboring rings.
+  // footprint y becoming world z mirrors the plane, so triangles that are
+  // clockwise in footprint space come out counter-clockwise seen from +y,
+  // which three.js treats as the front. everything below is listed that way
+  const indices = new Uint32Array(pointCount * (2 * ringCount - 1) * 3)
+  let cursor = 0
+  function addTriangle(a: number, b: number, c: number) {
+    indices[cursor++] = a
+    indices[cursor++] = b
+    indices[cursor++] = c
+  }
+
+  for (let point = 0; point < pointCount; point++) {
+    const next = (point + 1) % pointCount
+    addTriangle(0, ringVertex(0, next), ringVertex(0, point))
+  }
+
+  for (let ring = 0; ring < ringCount - 1; ring++) {
+    for (let point = 0; point < pointCount; point++) {
+      const next = (point + 1) % pointCount
+      const inner = ringVertex(ring, point)
+      const innerNext = ringVertex(ring, next)
+      const outer = ringVertex(ring + 1, point)
+      const outerNext = ringVertex(ring + 1, next)
+      addTriangle(inner, innerNext, outerNext)
+      addTriangle(inner, outerNext, outer)
+    }
+  }
+
+  return { positions, indices }
+}
+
+// the one place footprint space turns into world space
+function writeVertex(
+  positions: Float32Array,
+  vertex: number,
+  point: Point2,
+  height: number,
+) {
+  positions[vertex * 3] = point.x
+  positions[vertex * 3 + 1] = height
+  positions[vertex * 3 + 2] = point.y
+}
