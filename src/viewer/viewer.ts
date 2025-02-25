@@ -8,10 +8,9 @@ import {
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { createFootprintLine, createNoisePlane } from './debug'
+import { createIslandMesh } from './island'
 
-// fixed so the debug views look the same on every reload
-const DEBUG_SEED = 42
+const ISLAND_SEED = 42
 
 export function startViewer() {
   const canvas = document.querySelector<HTMLCanvasElement>('#viewport')!
@@ -20,8 +19,7 @@ export function startViewer() {
   const scene = new Scene()
   scene.background = new Color('#1b1f27')
   scene.add(new GridHelper(20, 20))
-  scene.add(createNoisePlane(DEBUG_SEED))
-  scene.add(createFootprintLine(DEBUG_SEED))
+  scene.add(createIslandMesh(ISLAND_SEED))
 
   // warm ground color so the underside reads as earth instead of going flat grey
   scene.add(new HemisphereLight('#dcecff', '#6b5844', 1.5))
