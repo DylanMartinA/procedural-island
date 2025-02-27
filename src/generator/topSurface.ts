@@ -3,8 +3,10 @@ import { createNoise2D } from './noise'
 import type { Rng } from './random'
 
 const PLATEAU_HEIGHT = 1.2
-// outer fraction of the radius that slopes from the plateau down to the rim
-const EDGE_BAND = 0.3
+// outer fraction of the radius that slopes from the plateau down to the rim.
+// at 0.3 only about 5 rings crossed the band, too few for smoothstep to round
+// anything off, it just moved the crease out a ring
+const EDGE_BAND = 0.45
 const HEIGHT_NOISE_FREQUENCY = 0.25
 // kept below PLATEAU_HEIGHT so the noise can't pull the interior under the rim
 const HEIGHT_NOISE_AMPLITUDE = 0.5
@@ -60,9 +62,12 @@ export function topSurfaceHeights(layout: RingLayout, rng: Rng): RingHeights {
   }
 }
 
-// 1 across the plateau, ramping down to exactly 0 at the rim
+// 1 across the plateau, easing down to exactly 0 at the rim. smoothstep so the
+// slope is 0 at both ends of the band and the plateau doesn't fold into it
 function edgeFalloff(radialFraction: number) {
   const bandStart = 1 - EDGE_BAND
   if (radialFraction <= bandStart) return 1
-  return (1 - radialFraction) / EDGE_BAND
+  // measured in from the rim so the rim comes out as exactly 0
+  const inset = (1 - radialFraction) / EDGE_BAND
+  return inset * inset * (3 - 2 * inset)
 }
