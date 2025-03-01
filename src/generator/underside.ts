@@ -14,6 +14,9 @@ export type Underside = {
   rings: Point2[][]
   // how far below the rim each ring sits
   depths: number[]
+  // the point the rings close down to, straight below the center
+  tip: Point2
+  tipDepth: number
 }
 
 export function buildUnderside(
@@ -45,7 +48,7 @@ export function buildUnderside(
     )
     depths.push(depthFraction * UNDERSIDE_DEPTH)
   }
-  return { rings, depths }
+  return { rings, depths, tip: { x: 0, y: 0 }, tipDepth: UNDERSIDE_DEPTH }
 }
 
 // 1 at the rim down to 0 at full depth. squared so the sides stay steep under

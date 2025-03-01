@@ -50,12 +50,14 @@ describe('top surface', () => {
       [64, 16],
     ]) {
       const { mesh } = buildIsland(1, pointCount, ringCount)
+      // underside rings plus the tip, closed with quads and a fan
       const vertexCount =
         topVertexCount(pointCount, ringCount) +
-        UNDERSIDE_RING_COUNT * pointCount
+        UNDERSIDE_RING_COUNT * pointCount +
+        1
       const triangleCount =
         topTriangleCount(pointCount, ringCount) +
-        2 * pointCount * (UNDERSIDE_RING_COUNT - 1)
+        pointCount * (2 * UNDERSIDE_RING_COUNT - 1)
       expect(mesh.positions).toHaveLength(vertexCount * 3)
       expect(mesh.normals).toHaveLength(vertexCount * 3)
       expect(mesh.indices).toHaveLength(triangleCount * 3)

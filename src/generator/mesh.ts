@@ -8,8 +8,8 @@ export type MeshArrays = {
   indices: Uint32Array
 }
 
-// vertex 0 is the top center, then each top ring from the inside out, then
-// each underside ring from the top down. point 0 first in every ring
+// vertex 0 is the top center, then the top rings from the inside out, the
+// underside rings from the top down, and the tip. point 0 first in each ring
 export function buildIslandMesh(
   layout: RingLayout,
   heights: RingHeights,
@@ -28,7 +28,8 @@ export function buildIslandMesh(
     return undersideStart + ring * pointCount + point
   }
 
-  const vertexCount = undersideStart + undersideRingCount * pointCount
+  const tipVertex = undersideStart + undersideRingCount * pointCount
+  const vertexCount = tipVertex + 1
   const positions = new Float32Array(vertexCount * 3)
   writeVertex(positions, 0, layout.center, heights.center)
   layout.rings.forEach((ring, ringIndex) => {
@@ -44,13 +45,15 @@ export function buildIslandMesh(
       writeVertex(positions, vertex, point, -depth)
     })
   })
+  writeVertex(positions, tipVertex, underside.tip, -underside.tipDepth)
 
   // a center fan plus two triangles per quad between neighboring rings.
   // footprint y becoming world z mirrors the plane, so triangles that are
   // clockwise in footprint space come out counter-clockwise seen from +y,
   // which three.js treats as the front. the top triangles are listed that way
   const topTriangleCount = pointCount * (2 * ringCount - 1)
-  const undersideTriangleCount = 2 * pointCount * (undersideRingCount - 1)
+  // quads between underside rings, then a fan from the last ring to the tip
+  const undersideTriangleCount = pointCount * (2 * undersideRingCount - 1)
   const indices = new Uint32Array(
     (topTriangleCount + undersideTriangleCount) * 3,
   )
@@ -90,6 +93,17 @@ export function buildIslandMesh(
       addTriangle(lower, upperNext, lowerNext)
       addTriangle(lower, upper, upperNext)
     }
+  }
+
+  // the top's center fan flipped over
+  const lastRing = undersideRingCount - 1
+  for (let point = 0; point < pointCount; point++) {
+    const next = (point + 1) % pointCount
+    addTriangle(
+      tipVertex,
+      undersideVertex(lastRing, point),
+      undersideVertex(lastRing, next),
+    )
   }
 
   const normals = computeVertexNormals(positions, indices)
