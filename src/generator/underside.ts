@@ -2,8 +2,10 @@ import type { Point2 } from './footprint'
 import { createNoise2D } from './noise'
 import type { Rng } from './random'
 
-// full depth below the rim, where the taper closes in on the center
-const UNDERSIDE_DEPTH = 8
+// full depth below the rim, where the taper closes in on the center, as a
+// multiple of the footprint's average radius so wider islands hang deeper.
+// 1.32 keeps seed 42 at about the fixed depth of 8 it had before
+const DEPTH_TO_RADIUS = 1.32
 const RADIUS_NOISE_FREQUENCY = 0.5
 // how much of the gap to the nearer neighboring ring a point can move. under
 // half, so two neighbors leaning toward each other still can't meet
@@ -25,6 +27,7 @@ export function buildUnderside(
   rng: Rng,
 ): Underside {
   const noise = createNoise2D(rng)
+  const depth = DEPTH_TO_RADIUS * averageRadius(footprint)
   const rings: Point2[][] = []
   const depths: number[] = []
   for (let ring = 1; ring <= ringCount; ring++) {
@@ -46,9 +49,17 @@ export function buildUnderside(
         return { x: point.x * pointScale, y: point.y * pointScale }
       }),
     )
-    depths.push(depthFraction * UNDERSIDE_DEPTH)
+    depths.push(depthFraction * depth)
   }
-  return { rings, depths, tip: { x: 0, y: 0 }, tipDepth: UNDERSIDE_DEPTH }
+  return { rings, depths, tip: { x: 0, y: 0 }, tipDepth: depth }
+}
+
+function averageRadius(footprint: Point2[]) {
+  let total = 0
+  for (const point of footprint) {
+    total += Math.sqrt(point.x * point.x + point.y * point.y)
+  }
+  return total / footprint.length
 }
 
 // 1 at the rim down to 0 at full depth. squared so the sides stay steep under
