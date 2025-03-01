@@ -13,7 +13,7 @@ function buildIsland(seed: number, pointCount: number, ringCount: number) {
   const footprint = generateFootprint(rng, 6, 0.35, pointCount)
   const layout = buildRingLayout(footprint, ringCount)
   const heights = topSurfaceHeights(layout, rng)
-  const underside = buildUnderside(footprint, UNDERSIDE_RING_COUNT)
+  const underside = buildUnderside(footprint, UNDERSIDE_RING_COUNT, rng)
   const mesh = buildIslandMesh(layout, heights, underside)
   return { footprint, layout, mesh }
 }

@@ -27,7 +27,7 @@ export function createIslandMesh(seed: number) {
   )
   const layout = buildRingLayout(footprint, RING_COUNT)
   const heights = topSurfaceHeights(layout, rng)
-  const underside = buildUnderside(footprint, UNDERSIDE_RING_COUNT)
+  const underside = buildUnderside(footprint, UNDERSIDE_RING_COUNT, rng)
   const island = buildIslandMesh(layout, heights, underside)
 
   const geometry = new BufferGeometry()
