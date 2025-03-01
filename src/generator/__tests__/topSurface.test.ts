@@ -1,17 +1,31 @@
 import { describe, expect, it } from 'vitest'
 import { generateFootprint } from '../footprint'
-import { buildTopSurfaceMesh } from '../mesh'
+import { buildIslandMesh } from '../mesh'
 import { createRng } from '../random'
 import { buildRingLayout, topSurfaceHeights } from '../topSurface'
+import { buildUnderside } from '../underside'
 
 const SEEDS = [1, 2, 3, 42, 1000]
+const UNDERSIDE_RING_COUNT = 8
 
 function buildIsland(seed: number, pointCount: number, ringCount: number) {
   const rng = createRng(seed)
   const footprint = generateFootprint(rng, 6, 0.35, pointCount)
   const layout = buildRingLayout(footprint, ringCount)
-  const mesh = buildTopSurfaceMesh(layout, topSurfaceHeights(layout, rng))
+  const heights = topSurfaceHeights(layout, rng)
+  const underside = buildUnderside(footprint, UNDERSIDE_RING_COUNT)
+  const mesh = buildIslandMesh(layout, heights, underside)
   return { footprint, layout, mesh }
+}
+
+// the top surface's vertices and triangles come first in the mesh
+function topVertexCount(pointCount: number, ringCount: number) {
+  return 1 + ringCount * pointCount
+}
+
+function topTriangleCount(pointCount: number, ringCount: number) {
+  // a fan of pointCount triangles, then two per quad between rings
+  return pointCount + 2 * pointCount * (ringCount - 1)
 }
 
 function faceNormalY(positions: Float32Array, a: number, b: number, c: number) {
@@ -36,9 +50,12 @@ describe('top surface', () => {
       [64, 16],
     ]) {
       const { mesh } = buildIsland(1, pointCount, ringCount)
-      const vertexCount = 1 + ringCount * pointCount
-      // a fan of pointCount triangles, then two per quad between rings
-      const triangleCount = pointCount + 2 * pointCount * (ringCount - 1)
+      const vertexCount =
+        topVertexCount(pointCount, ringCount) +
+        UNDERSIDE_RING_COUNT * pointCount
+      const triangleCount =
+        topTriangleCount(pointCount, ringCount) +
+        2 * pointCount * (UNDERSIDE_RING_COUNT - 1)
       expect(mesh.positions).toHaveLength(vertexCount * 3)
       expect(mesh.normals).toHaveLength(vertexCount * 3)
       expect(mesh.indices).toHaveLength(triangleCount * 3)
@@ -46,10 +63,11 @@ describe('top surface', () => {
     }
   })
 
-  it('faces every triangle up', () => {
+  it('faces every top triangle up', () => {
     for (const seed of SEEDS) {
       const { positions, indices } = buildIsland(seed, 64, 16).mesh
-      for (let triangle = 0; triangle < indices.length; triangle += 3) {
+      const topIndexCount = topTriangleCount(64, 16) * 3
+      for (let triangle = 0; triangle < topIndexCount; triangle += 3) {
         const normalY = faceNormalY(
           positions,
           indices[triangle],
@@ -61,15 +79,16 @@ describe('top surface', () => {
     }
   })
 
-  it('gives unit vertex normals that point up', () => {
+  it('gives unit vertex normals, pointing up on the top surface', () => {
     for (const seed of SEEDS) {
       const { normals } = buildIsland(seed, 64, 16).mesh
+      const topEnd = topVertexCount(64, 16) * 3
       for (let vertex = 0; vertex < normals.length; vertex += 3) {
         const x = normals[vertex]
         const y = normals[vertex + 1]
         const z = normals[vertex + 2]
         expect(Math.sqrt(x * x + y * y + z * z)).toBeCloseTo(1, 6)
-        expect(y).toBeGreaterThan(0)
+        if (vertex < topEnd) expect(y).toBeGreaterThan(0)
       }
     }
   })
