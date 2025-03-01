@@ -28,6 +28,13 @@ export function buildIslandMesh(
     return undersideStart + ring * pointCount + point
   }
 
+  // going down the sides, level 0 is the rim and the underside rings follow.
+  // the rim is the top's own vertices, so the two halves share them
+  function sideVertex(level: number, point: number) {
+    if (level === 0) return ringVertex(ringCount - 1, point)
+    return undersideVertex(level - 1, point)
+  }
+
   const tipVertex = undersideStart + undersideRingCount * pointCount
   const vertexCount = tipVertex + 1
   const positions = new Float32Array(vertexCount * 3)
@@ -52,8 +59,8 @@ export function buildIslandMesh(
   // clockwise in footprint space come out counter-clockwise seen from +y,
   // which three.js treats as the front. the top triangles are listed that way
   const topTriangleCount = pointCount * (2 * ringCount - 1)
-  // quads between underside rings, then a fan from the last ring to the tip
-  const undersideTriangleCount = pointCount * (2 * undersideRingCount - 1)
+  // quads from the rim down through the underside rings, then a fan to the tip
+  const undersideTriangleCount = pointCount * (2 * undersideRingCount + 1)
   const indices = new Uint32Array(
     (topTriangleCount + undersideTriangleCount) * 3,
   )
@@ -81,15 +88,15 @@ export function buildIslandMesh(
     }
   }
 
-  // underside rings shrink going down, so the lower ring of each pair is the
-  // inner one. same quads as the top, wound the other way so they face down
-  for (let ring = 0; ring < undersideRingCount - 1; ring++) {
+  // the sides shrink going down, so the lower ring of each pair is the inner
+  // one. same quads as the top, wound the other way so they face down
+  for (let level = 0; level < undersideRingCount; level++) {
     for (let point = 0; point < pointCount; point++) {
       const next = (point + 1) % pointCount
-      const upper = undersideVertex(ring, point)
-      const upperNext = undersideVertex(ring, next)
-      const lower = undersideVertex(ring + 1, point)
-      const lowerNext = undersideVertex(ring + 1, next)
+      const upper = sideVertex(level, point)
+      const upperNext = sideVertex(level, next)
+      const lower = sideVertex(level + 1, point)
+      const lowerNext = sideVertex(level + 1, next)
       addTriangle(lower, upperNext, lowerNext)
       addTriangle(lower, upper, upperNext)
     }
