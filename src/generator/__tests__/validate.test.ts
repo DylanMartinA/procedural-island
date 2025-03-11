@@ -49,4 +49,23 @@ describe('validateMesh', () => {
     const problems = validateMesh(buildMesh(positions, indices))
     expect(problems).toContain('edge 0-1 is shared by 3 triangles')
   })
+
+  it('flags edges where a flipped face meets its neighbors', () => {
+    const indices = [...TETRAHEDRON_INDICES.slice(0, 9), 1, 3, 2]
+    const problems = validateMesh(buildMesh(TETRAHEDRON_POSITIONS, indices))
+    for (const edge of ['1-2', '1-3', '2-3']) {
+      expect(problems).toContain(
+        `edge ${edge} runs the same way in both its triangles`,
+      )
+    }
+  })
+
+  it('flags a mesh turned inside out', () => {
+    // consistent winding all the way round, just pointing in
+    const indices = [...TETRAHEDRON_INDICES].reverse()
+    const problems = validateMesh(buildMesh(TETRAHEDRON_POSITIONS, indices))
+    expect(problems).toEqual([
+      expect.stringMatching(/^signed volume is -0\.166/),
+    ])
+  })
 })
