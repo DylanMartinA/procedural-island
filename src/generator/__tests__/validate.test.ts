@@ -33,4 +33,20 @@ describe('validateMesh', () => {
       expect.stringMatching(/^triangle 1 has near-zero area/),
     )
   })
+
+  it('flags edges left open by a missing face', () => {
+    const mesh = buildMesh(TETRAHEDRON_POSITIONS, TETRAHEDRON_INDICES.slice(3))
+    const problems = validateMesh(mesh)
+    expect(problems).toContain('edge 0-1 is open')
+    expect(problems).toContain('edge 0-2 is open')
+    expect(problems).toContain('edge 1-2 is open')
+  })
+
+  it('flags an edge shared by more than two triangles', () => {
+    // a fifth vertex with a fin hanging off edge 0-1
+    const positions = [...TETRAHEDRON_POSITIONS, 0.5, -1, 0]
+    const indices = [...TETRAHEDRON_INDICES, 0, 1, 4]
+    const problems = validateMesh(buildMesh(positions, indices))
+    expect(problems).toContain('edge 0-1 is shared by 3 triangles')
+  })
 })
