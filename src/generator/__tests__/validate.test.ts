@@ -1,4 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { generateFootprint } from '../footprint'
+import { buildIslandMesh } from '../mesh'
+import { createRng } from '../random'
+import { buildRingLayout, topSurfaceHeights } from '../topSurface'
+import { buildUnderside } from '../underside'
 import { validateMesh } from '../validate'
 
 // the smallest closed mesh there is, every face wound to point outward
@@ -11,6 +16,16 @@ function buildMesh(positions: number[], indices: number[]) {
     normals: new Float32Array(positions.length),
     indices: new Uint32Array(indices),
   }
+}
+
+// same settings as the viewer
+function buildIsland(seed: number) {
+  const rng = createRng(seed)
+  const footprint = generateFootprint(rng, 6, 0.35, 64)
+  const layout = buildRingLayout(footprint, 16)
+  const heights = topSurfaceHeights(layout, rng)
+  const underside = buildUnderside(footprint, 8, rng)
+  return buildIslandMesh(layout, heights, underside)
 }
 
 describe('validateMesh', () => {
@@ -67,5 +82,13 @@ describe('validateMesh', () => {
     expect(problems).toEqual([
       expect.stringMatching(/^signed volume is -0\.166/),
     ])
+  })
+})
+
+describe('generated islands', () => {
+  it('pass validation across 300 seeds', () => {
+    for (let seed = 0; seed < 300; seed++) {
+      expect(validateMesh(buildIsland(seed)), `seed ${seed}`).toEqual([])
+    }
   })
 })
