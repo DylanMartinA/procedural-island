@@ -8,6 +8,8 @@ const MIN_TRIANGLE_AREA = 1e-6
 export function validateMesh(mesh: MeshArrays): string[] {
   const vertexCount = mesh.positions.length / 3
   const problems = [
+    ...findNonFiniteVertices('position', mesh.positions),
+    ...findNonFiniteVertices('normal', mesh.normals),
     ...findDegenerateTriangles(mesh.positions, mesh.indices),
     ...findEdgeProblems(mesh.indices, vertexCount),
   ]
@@ -15,6 +17,19 @@ export function validateMesh(mesh: MeshArrays): string[] {
   // pointing outward are what make the enclosed volume come out positive
   const volume = signedVolume(mesh.positions, mesh.indices)
   if (volume <= 0) problems.push(`signed volume is ${volume}, not positive`)
+  return problems
+}
+
+// a vertex no triangle uses gets a 0/0 normal, and NaN slips past the area and
+// volume checks since every comparison with it is false
+function findNonFiniteVertices(label: string, vectors: Float32Array) {
+  const problems: string[] = []
+  for (let start = 0; start < vectors.length; start += 3) {
+    const vector = vectors.subarray(start, start + 3)
+    if (vector.every(Number.isFinite)) continue
+    const values = vector.join(', ')
+    problems.push(`vertex ${start / 3} has a non-finite ${label} (${values})`)
+  }
   return problems
 }
 

@@ -34,6 +34,17 @@ describe('validateMesh', () => {
     expect(validateMesh(mesh)).toEqual([])
   })
 
+  it('flags non-finite positions and normals', () => {
+    const mesh = buildMesh(TETRAHEDRON_POSITIONS, TETRAHEDRON_INDICES)
+    mesh.positions[6] = NaN
+    mesh.normals[4] = Infinity
+    const problems = validateMesh(mesh)
+    expect(problems).toContain('vertex 2 has a non-finite position (NaN, 1, 0)')
+    expect(problems).toContain(
+      'vertex 1 has a non-finite normal (0, Infinity, 0)',
+    )
+  })
+
   it('flags a triangle that repeats a vertex', () => {
     const indices = [...TETRAHEDRON_INDICES, 1, 1, 2]
     const mesh = buildMesh(TETRAHEDRON_POSITIONS, indices)
