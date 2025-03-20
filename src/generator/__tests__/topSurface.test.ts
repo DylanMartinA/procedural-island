@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateFootprint } from '../footprint'
-import { buildIslandMesh } from '../mesh'
+import { buildIslandMesh, computeVertexNormals } from '../mesh'
 import { createRng } from '../random'
 import { buildRingLayout, topSurfaceHeights } from '../topSurface'
 import { buildUnderside } from '../underside'
@@ -14,8 +14,9 @@ function buildIsland(seed: number, pointCount: number, ringCount: number) {
   const layout = buildRingLayout(footprint, ringCount)
   const heights = topSurfaceHeights(layout, rng)
   const underside = buildUnderside(footprint, UNDERSIDE_RING_COUNT, rng)
-  const mesh = buildIslandMesh(layout, heights, underside)
-  return { footprint, layout, mesh }
+  const { positions, indices } = buildIslandMesh(layout, heights, underside)
+  const normals = computeVertexNormals(positions, indices)
+  return { footprint, layout, mesh: { positions, normals, indices } }
 }
 
 // the top surface's vertices and triangles come first in the mesh

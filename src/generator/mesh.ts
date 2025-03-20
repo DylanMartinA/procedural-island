@@ -14,7 +14,7 @@ export function buildIslandMesh(
   layout: RingLayout,
   heights: RingHeights,
   underside: Underside,
-): MeshArrays {
+) {
   const ringCount = layout.rings.length
   const undersideRingCount = underside.rings.length
   const pointCount = layout.rings[0].length
@@ -113,14 +113,16 @@ export function buildIslandMesh(
     )
   }
 
-  const normals = computeVertexNormals(positions, indices)
-  return { positions, normals, indices }
+  return { positions, indices }
 }
 
 // summing the raw cross products weights each face by its area, since a cross
 // product's length is twice the triangle's area. sums stay in doubles until
 // the final normalize
-function computeVertexNormals(positions: Float32Array, indices: Uint32Array) {
+export function computeVertexNormals(
+  positions: Float32Array,
+  indices: Uint32Array,
+) {
   const sums = new Float64Array(positions.length)
   for (let triangle = 0; triangle < indices.length; triangle += 3) {
     const a = indices[triangle] * 3
