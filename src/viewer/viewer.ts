@@ -9,8 +9,7 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { createIslandMesh } from './island'
-
-const ISLAND_SEED = 42
+import { seedFromQuery } from './seed'
 
 export function startViewer() {
   const canvas = document.querySelector<HTMLCanvasElement>('#viewport')!
@@ -19,7 +18,7 @@ export function startViewer() {
   const scene = new Scene()
   scene.background = new Color('#1b1f27')
   scene.add(new GridHelper(20, 20))
-  scene.add(createIslandMesh(ISLAND_SEED))
+  scene.add(createIslandMesh(seedFromQuery(window.location.search)))
 
   // warm ground color so the underside reads as earth instead of going flat grey
   scene.add(new HemisphereLight('#dcecff', '#6b5844', 1.5))
