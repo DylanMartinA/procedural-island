@@ -1,0 +1,93 @@
+export type IslandParams = {
+  footprintRadius: number
+  footprintIrregularity: number
+  // radius of the circle traced through noise space. bigger means more,
+  // smaller bumps
+  footprintNoiseFrequency: number
+  footprintPoints: number
+
+  topRingCount: number
+  plateauHeight: number
+  // outer fraction of the radius that slopes from the plateau down to the rim
+  edgeBand: number
+  heightNoiseFrequency: number
+  heightNoiseAmplitude: number
+
+  undersideRingCount: number
+  // underside depth as a multiple of the footprint's average radius
+  undersideDepthRatio: number
+  undersideNoiseFrequency: number
+  // how much of the gap to the nearer neighboring ring a point can move
+  undersideNoiseShare: number
+}
+
+// the values the generator was built and tuned with
+export const DEFAULT_PARAMS: IslandParams = {
+  footprintRadius: 6,
+  footprintIrregularity: 0.35,
+  // 0.8 was already getting wiggly, 0.5 mostly gave lumpy circles
+  footprintNoiseFrequency: 0.65,
+  footprintPoints: 64,
+
+  topRingCount: 16,
+  plateauHeight: 1.2,
+  // at 0.3 only about 5 rings crossed the band, too few for smoothstep to round
+  // anything off, it just moved the crease out a ring
+  edgeBand: 0.45,
+  heightNoiseFrequency: 0.25,
+  heightNoiseAmplitude: 0.5,
+
+  undersideRingCount: 8,
+  // keeps seed 42 at about the fixed depth of 8 it had before
+  undersideDepthRatio: 1.32,
+  undersideNoiseFrequency: 0.5,
+  undersideNoiseShare: 0.4,
+}
+
+type ParamRange = { min: number; max: number; integer?: boolean }
+
+// checked by validating a couple thousand random combinations inside them
+export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
+  // a small radius with lots of points and rings makes tiny triangles. at 2,
+  // with the counts maxed out, they're still well clear of validate's cutoff
+  footprintRadius: { min: 2, max: 16 },
+  // past 1, more and more of the outline just sits on the min radius floor
+  footprintIrregularity: { min: 0, max: 1 },
+  footprintNoiseFrequency: { min: 0, max: 2 },
+  // 3 is the fewest that still makes an outline
+  footprintPoints: { min: 3, max: 128, integer: true },
+
+  topRingCount: { min: 1, max: 32, integer: true },
+  plateauHeight: { min: 0, max: 4 },
+  // at 0 the rim gets the full plateau height instead of sitting at y = 0
+  edgeBand: { min: 0.05, max: 1 },
+  heightNoiseFrequency: { min: 0, max: 1 },
+  // also capped at plateauHeight, see clampParams
+  heightNoiseAmplitude: { min: 0, max: 4 },
+
+  undersideRingCount: { min: 1, max: 32, integer: true },
+  // at 0 a flat top and a flat underside close on each other with no volume
+  undersideDepthRatio: { min: 0.25, max: 3 },
+  undersideNoiseFrequency: { min: 0, max: 2 },
+  // has to stay under half or neighboring rings can cross
+  undersideNoiseShare: { min: 0, max: 0.45 },
+}
+
+// keeps every value inside PARAM_RANGES, with counts rounded to whole numbers.
+// NaN gets past min and max, so it falls back to the default instead
+export function clampParams(params: IslandParams): IslandParams {
+  const clamped = { ...params }
+  for (const key of Object.keys(PARAM_RANGES) as (keyof IslandParams)[]) {
+    const range = PARAM_RANGES[key]
+    const value = Number.isNaN(params[key]) ? DEFAULT_PARAMS[key] : params[key]
+    const rounded = range.integer ? Math.round(value) : value
+    clamped[key] = Math.min(Math.max(rounded, range.min), range.max)
+  }
+  // noise bigger than the plateau could pull the interior under the rim, and
+  // with a shallow underside, right through it
+  clamped.heightNoiseAmplitude = Math.min(
+    clamped.heightNoiseAmplitude,
+    clamped.plateauHeight,
+  )
+  return clamped
+}

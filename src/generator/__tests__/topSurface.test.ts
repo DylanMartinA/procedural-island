@@ -1,19 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { generateFootprint } from '../footprint'
 import { buildIslandMesh, computeVertexNormals } from '../mesh'
+import { DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
 import { buildRingLayout, topSurfaceHeights } from '../topSurface'
 import { buildUnderside } from '../underside'
 
 const SEEDS = [1, 2, 3, 42, 1000]
-const UNDERSIDE_RING_COUNT = 8
+const UNDERSIDE_RING_COUNT = DEFAULT_PARAMS.undersideRingCount
 
 function buildIsland(seed: number, pointCount: number, ringCount: number) {
+  const params = {
+    ...DEFAULT_PARAMS,
+    footprintPoints: pointCount,
+    topRingCount: ringCount,
+  }
   const rng = createRng(seed)
-  const footprint = generateFootprint(rng, 6, 0.35, pointCount)
+  const footprint = generateFootprint(rng, params)
   const layout = buildRingLayout(footprint, ringCount)
-  const heights = topSurfaceHeights(layout, rng)
-  const underside = buildUnderside(footprint, UNDERSIDE_RING_COUNT, rng)
+  const heights = topSurfaceHeights(layout, rng, params)
+  const underside = buildUnderside(footprint, rng, params)
   const { positions, indices } = buildIslandMesh(layout, heights, underside)
   const normals = computeVertexNormals(positions, indices)
   return { footprint, layout, mesh: { positions, normals, indices } }

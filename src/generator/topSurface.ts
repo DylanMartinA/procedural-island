@@ -1,15 +1,7 @@
 import type { Point2 } from './footprint'
 import { createNoise2D } from './noise'
+import type { IslandParams } from './params'
 import type { Rng } from './random'
-
-const PLATEAU_HEIGHT = 1.2
-// outer fraction of the radius that slopes from the plateau down to the rim.
-// at 0.3 only about 5 rings crossed the band, too few for smoothstep to round
-// anything off, it just moved the crease out a ring
-const EDGE_BAND = 0.45
-const HEIGHT_NOISE_FREQUENCY = 0.25
-// kept below PLATEAU_HEIGHT so the noise can't pull the interior under the rim
-const HEIGHT_NOISE_AMPLITUDE = 0.5
 
 export type RingLayout = {
   center: Point2
@@ -40,23 +32,30 @@ export function buildRingLayout(
   return { center: { x: 0, y: 0 }, rings }
 }
 
-export function topSurfaceHeights(layout: RingLayout, rng: Rng): RingHeights {
+export function topSurfaceHeights(
+  layout: RingLayout,
+  rng: Rng,
+  params: IslandParams,
+): RingHeights {
   const noise = createNoise2D(rng)
 
   // the noise is scaled by the falloff too, so the rim stays pinned at 0
   function heightAt(point: Point2, falloff: number) {
     const bumps = noise(
-      point.x * HEIGHT_NOISE_FREQUENCY,
-      point.y * HEIGHT_NOISE_FREQUENCY,
+      point.x * params.heightNoiseFrequency,
+      point.y * params.heightNoiseFrequency,
     )
-    return falloff * (PLATEAU_HEIGHT + HEIGHT_NOISE_AMPLITUDE * bumps)
+    return (
+      falloff * (params.plateauHeight + params.heightNoiseAmplitude * bumps)
+    )
   }
 
   const ringCount = layout.rings.length
   return {
-    center: heightAt(layout.center, edgeFalloff(0)),
+    center: heightAt(layout.center, edgeFalloff(0, params.edgeBand)),
     rings: layout.rings.map((ring, index) => {
-      const falloff = edgeFalloff((index + 1) / ringCount)
+      const radialFraction = (index + 1) / ringCount
+      const falloff = edgeFalloff(radialFraction, params.edgeBand)
       return ring.map((point) => heightAt(point, falloff))
     }),
   }
@@ -64,10 +63,10 @@ export function topSurfaceHeights(layout: RingLayout, rng: Rng): RingHeights {
 
 // 1 across the plateau, easing down to exactly 0 at the rim. smoothstep so the
 // slope is 0 at both ends of the band and the plateau doesn't fold into it
-function edgeFalloff(radialFraction: number) {
-  const bandStart = 1 - EDGE_BAND
+function edgeFalloff(radialFraction: number, edgeBand: number) {
+  const bandStart = 1 - edgeBand
   if (radialFraction <= bandStart) return 1
   // measured in from the rim so the rim comes out as exactly 0
-  const inset = (1 - radialFraction) / EDGE_BAND
+  const inset = (1 - radialFraction) / edgeBand
   return inset * inset * (3 - 2 * inset)
 }
