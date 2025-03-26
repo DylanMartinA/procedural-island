@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateIsland } from '../island'
+import { DEFAULT_PARAMS, PARAM_RANGES, type IslandParams } from '../params'
+import { createRng, type Rng } from '../random'
 import { validateMesh } from '../validate'
 
 // the smallest closed mesh there is, every face wound to point outward
@@ -82,10 +84,47 @@ describe('validateMesh', () => {
   })
 })
 
+const PARAM_KEYS = Object.keys(PARAM_RANGES) as (keyof IslandParams)[]
+
+// anywhere inside the clamp ranges, so clamping itself only has the height
+// noise cap left to do
+function randomParams(rng: Rng) {
+  const params = { ...DEFAULT_PARAMS }
+  for (const key of PARAM_KEYS) {
+    const { min, max, integer } = PARAM_RANGES[key]
+    params[key] = integer ? rng.int(min, max) : rng.range(min, max)
+  }
+  return params
+}
+
+function paramsAtEnd(end: 'min' | 'max') {
+  const params = { ...DEFAULT_PARAMS }
+  for (const key of PARAM_KEYS) params[key] = PARAM_RANGES[key][end]
+  return params
+}
+
 describe('generated islands', () => {
   it('pass validation across 300 seeds', () => {
     for (let seed = 0; seed < 300; seed++) {
       expect(validateMesh(generateIsland(seed)), `seed ${seed}`).toEqual([])
+    }
+  })
+
+  it('pass validation with every param at its min or its max', () => {
+    for (const end of ['min', 'max'] as const) {
+      for (let seed = 0; seed < 10; seed++) {
+        const problems = validateMesh(generateIsland(seed, paramsAtEnd(end)))
+        expect(problems, `${end} seed ${seed}`).toEqual([])
+      }
+    }
+  })
+
+  it('pass validation with random params across 300 seeds', () => {
+    const pick = createRng(2025)
+    for (let seed = 0; seed < 300; seed++) {
+      const params = randomParams(pick)
+      const problems = validateMesh(generateIsland(seed, params))
+      expect(problems, `seed ${seed} ${JSON.stringify(params)}`).toEqual([])
     }
   })
 })
