@@ -1,23 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { generateFootprint } from '../footprint'
 import { buildIslandMesh } from '../mesh'
+import { DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
 import { buildRingLayout, topSurfaceHeights } from '../topSurface'
 import { buildUnderside } from '../underside'
 
 const SEEDS = [1, 2, 3, 42, 1000]
-const POINT_COUNT = 64
-const RING_COUNT = 16
-const UNDERSIDE_RING_COUNT = 8
+const POINT_COUNT = DEFAULT_PARAMS.footprintPoints
+const RING_COUNT = DEFAULT_PARAMS.topRingCount
 const RIM_START = 1 + (RING_COUNT - 1) * POINT_COUNT
 const TOP_TRIANGLE_COUNT = POINT_COUNT * (2 * RING_COUNT - 1)
 
 function buildIsland(seed: number) {
   const rng = createRng(seed)
-  const footprint = generateFootprint(rng, 6, 0.35, POINT_COUNT)
+  const footprint = generateFootprint(rng, DEFAULT_PARAMS)
   const layout = buildRingLayout(footprint, RING_COUNT)
-  const heights = topSurfaceHeights(layout, rng)
-  const underside = buildUnderside(footprint, UNDERSIDE_RING_COUNT, rng)
+  const heights = topSurfaceHeights(layout, rng, DEFAULT_PARAMS)
+  const underside = buildUnderside(footprint, rng, DEFAULT_PARAMS)
   const mesh = buildIslandMesh(layout, heights, underside)
   return { footprint, underside, mesh }
 }

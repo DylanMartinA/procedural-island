@@ -1,11 +1,14 @@
 export type IslandParams = {
   footprintRadius: number
   footprintIrregularity: number
+  // radius of the circle traced through noise space. bigger means more,
+  // smaller bumps
   footprintNoiseFrequency: number
   footprintPoints: number
 
   topRingCount: number
   plateauHeight: number
+  // outer fraction of the radius that slopes from the plateau down to the rim
   edgeBand: number
   heightNoiseFrequency: number
   heightNoiseAmplitude: number
@@ -22,16 +25,20 @@ export type IslandParams = {
 export const DEFAULT_PARAMS: IslandParams = {
   footprintRadius: 6,
   footprintIrregularity: 0.35,
+  // 0.8 was already getting wiggly, 0.5 mostly gave lumpy circles
   footprintNoiseFrequency: 0.65,
   footprintPoints: 64,
 
   topRingCount: 16,
   plateauHeight: 1.2,
+  // at 0.3 only about 5 rings crossed the band, too few for smoothstep to round
+  // anything off, it just moved the crease out a ring
   edgeBand: 0.45,
   heightNoiseFrequency: 0.25,
   heightNoiseAmplitude: 0.5,
 
   undersideRingCount: 8,
+  // keeps seed 42 at about the fixed depth of 8 it had before
   undersideDepthRatio: 1.32,
   undersideNoiseFrequency: 0.5,
   undersideNoiseShare: 0.4,
