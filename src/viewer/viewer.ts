@@ -9,7 +9,7 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DEFAULT_PARAMS } from '../generator/params'
-import { createParamsPanel } from './gui'
+import { createPanel } from './gui'
 import { createIslandMesh, regenerateIsland } from './island'
 import { seedFromQuery } from './seed'
 
@@ -21,13 +21,14 @@ export function startViewer() {
   scene.background = new Color('#1b1f27')
   scene.add(new GridHelper(20, 20))
 
-  const seed = seedFromQuery(window.location.search)
+  const view = { seed: seedFromQuery(window.location.search) }
   const params = { ...DEFAULT_PARAMS }
-  const island = createIslandMesh(seed, params)
+  const island = createIslandMesh(view.seed, params)
   scene.add(island)
 
-  const panel = createParamsPanel(params)
-  panel.onChange(() => regenerateIsland(island, seed, params))
+  // fires for the seed and every param alike
+  const panel = createPanel(view, params)
+  panel.onChange(() => regenerateIsland(island, view.seed, params))
 
   // warm ground color so the underside reads as earth instead of going flat grey
   scene.add(new HemisphereLight('#dcecff', '#6b5844', 1.5))
