@@ -11,6 +11,14 @@ export function seedFromQuery(query: string) {
   return seed <= MAX_SEED ? seed : DEFAULT_SEED
 }
 
+// replace rather than push, so scrubbing through seeds doesn't leave every one
+// of them in the back button
+export function writeSeedToUrl(seed: number) {
+  const url = new URL(window.location.href)
+  url.searchParams.set('seed', String(seed))
+  history.replaceState(history.state, '', url)
+}
+
 // the viewer picking a seed is the one place randomness isn't seeded. the
 // island it leads to still is
 export function randomSeed() {
