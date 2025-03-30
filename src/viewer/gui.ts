@@ -1,0 +1,61 @@
+import GUI from 'lil-gui'
+import { PARAM_RANGES, type IslandParams } from '../generator/params'
+import { MAX_SEED, randomSeed } from './seed'
+
+type Field = [key: keyof IslandParams, label: string]
+
+// grouped in the order the generator runs them
+const FOLDERS: { title: string; fields: Field[] }[] = [
+  {
+    title: 'footprint',
+    fields: [
+      ['footprintRadius', 'radius'],
+      ['footprintIrregularity', 'irregularity'],
+      ['footprintNoiseFrequency', 'noise frequency'],
+      ['footprintPoints', 'points'],
+    ],
+  },
+  {
+    title: 'top surface',
+    fields: [
+      ['topRingCount', 'rings'],
+      ['plateauHeight', 'plateau height'],
+      ['edgeBand', 'edge band'],
+      ['heightNoiseFrequency', 'noise frequency'],
+      ['heightNoiseAmplitude', 'noise amplitude'],
+    ],
+  },
+  {
+    title: 'underside',
+    fields: [
+      ['undersideRingCount', 'rings'],
+      ['undersideDepthRatio', 'depth ratio'],
+      ['undersideNoiseFrequency', 'noise frequency'],
+      ['undersideNoiseShare', 'noise share'],
+    ],
+  },
+]
+
+export function createPanel(view: { seed: number }, params: IslandParams) {
+  const gui = new GUI({ title: 'island' })
+
+  // only a min, since lil-gui makes anything with both ends a slider and four
+  // billion steps doesn't work as one. the top end gets enforced here instead
+  const seedField = gui.add(view, 'seed').min(0).step(1)
+  seedField.onChange((seed: number) => {
+    if (seed > MAX_SEED) seedField.setValue(MAX_SEED)
+  })
+  const actions = { randomSeed: () => seedField.setValue(randomSeed()) }
+  gui.add(actions, 'randomSeed').name('random seed')
+
+  // sliders run over the same ranges clampParams enforces
+  for (const { title, fields } of FOLDERS) {
+    const folder = gui.addFolder(title)
+    for (const [key, label] of fields) {
+      const { min, max, integer } = PARAM_RANGES[key]
+      const controller = folder.add(params, key, min, max).name(label)
+      if (integer) controller.step(1)
+    }
+  }
+  return gui
+}

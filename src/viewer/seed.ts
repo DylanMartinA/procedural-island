@@ -1,5 +1,5 @@
 export const DEFAULT_SEED = 42
-const MAX_SEED = 0xffffffff
+export const MAX_SEED = 0xffffffff
 
 // the rng turns seeds into uint32s, so anything that isn't one would quietly
 // round or wrap onto some other seed. those get the default instead
@@ -9,4 +9,18 @@ export function seedFromQuery(query: string) {
   if (param === null || !/^\d+$/.test(param)) return DEFAULT_SEED
   const seed = Number(param)
   return seed <= MAX_SEED ? seed : DEFAULT_SEED
+}
+
+// replace rather than push, so scrubbing through seeds doesn't leave every one
+// of them in the back button
+export function writeSeedToUrl(seed: number) {
+  const url = new URL(window.location.href)
+  url.searchParams.set('seed', String(seed))
+  history.replaceState(history.state, '', url)
+}
+
+// the viewer picking a seed is the one place randomness isn't seeded. the
+// island it leads to still is
+export function randomSeed() {
+  return crypto.getRandomValues(new Uint32Array(1))[0]
 }

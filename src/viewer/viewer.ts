@@ -8,8 +8,10 @@ import {
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import { createIslandMesh } from './island'
-import { seedFromQuery } from './seed'
+import { DEFAULT_PARAMS } from '../generator/params'
+import { createPanel } from './gui'
+import { createIslandMesh, regenerateIsland } from './island'
+import { seedFromQuery, writeSeedToUrl } from './seed'
 
 export function startViewer() {
   const canvas = document.querySelector<HTMLCanvasElement>('#viewport')!
@@ -18,7 +20,20 @@ export function startViewer() {
   const scene = new Scene()
   scene.background = new Color('#1b1f27')
   scene.add(new GridHelper(20, 20))
-  scene.add(createIslandMesh(seedFromQuery(window.location.search)))
+
+  const view = { seed: seedFromQuery(window.location.search) }
+  const params = { ...DEFAULT_PARAMS }
+  const island = createIslandMesh(view.seed, params)
+  scene.add(island)
+
+  // fires for the seed and every param alike
+  const panel = createPanel(view, params)
+  panel.onChange(({ property }) => {
+    // so a reload or a shared link comes back to the same seed. params stay
+    // out of the url for now, so those reset
+    if (property === 'seed') writeSeedToUrl(view.seed)
+    regenerateIsland(island, view.seed, params)
+  })
 
   // warm ground color so the underside reads as earth instead of going flat grey
   scene.add(new HemisphereLight('#dcecff', '#6b5844', 1.5))
