@@ -1,3 +1,4 @@
+import { createFbm, type FbmSettings } from './fbm'
 import type { Point2 } from './footprint'
 import { createNoise2D } from './noise'
 import type { IslandParams } from './params'
@@ -14,6 +15,11 @@ export type RingHeights = {
   center: number
   rings: number[][]
 }
+
+// each octave twice the frequency and half the amplitude of the one before. at
+// the defaults the 4th octave's wavelength is only about two ring spacings,
+// right at the limit of what the rings can resolve
+const HEIGHT_FBM: FbmSettings = { octaves: 4, persistence: 0.5, lacunarity: 2 }
 
 // ring k is the footprint scaled by k / ringCount, so point i sits at the same
 // angle on every ring and neighboring rings pair up point for point
@@ -37,7 +43,9 @@ export function topSurfaceHeights(
   rng: Rng,
   params: IslandParams,
 ): RingHeights {
-  const noise = createNoise2D(rng)
+  // one noise under every octave, so the rng hands the underside the same state
+  // it did with a single octave
+  const noise = createFbm(createNoise2D(rng), HEIGHT_FBM)
 
   // the noise is scaled by the falloff too, so the rim stays pinned at 0
   function heightAt(point: Point2, falloff: number) {
