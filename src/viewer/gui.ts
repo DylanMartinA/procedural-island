@@ -23,6 +23,8 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
       ['edgeBand', 'edge band'],
       ['heightNoiseFrequency', 'noise frequency'],
       ['heightNoiseAmplitude', 'noise amplitude'],
+      ['heightNoiseOctaves', 'noise octaves'],
+      ['heightNoisePersistence', 'noise persistence'],
     ],
   },
   {

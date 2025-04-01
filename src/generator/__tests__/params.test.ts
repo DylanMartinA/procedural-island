@@ -47,11 +47,13 @@ describe('clampParams', () => {
       footprintPoints: 63.6,
       topRingCount: 15.4,
       undersideRingCount: 8.5,
+      heightNoiseOctaves: 3.6,
       footprintRadius: 6.4,
     })
     expect(clamped.footprintPoints).toBe(64)
     expect(clamped.topRingCount).toBe(15)
     expect(clamped.undersideRingCount).toBe(9)
+    expect(clamped.heightNoiseOctaves).toBe(4)
     expect(clamped.footprintRadius).toBe(6.4)
   })
 

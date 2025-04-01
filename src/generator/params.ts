@@ -12,6 +12,9 @@ export type IslandParams = {
   edgeBand: number
   heightNoiseFrequency: number
   heightNoiseAmplitude: number
+  // fbm layers on the height noise, see fbm.ts
+  heightNoiseOctaves: number
+  heightNoisePersistence: number
 
   undersideRingCount: number
   // underside depth as a multiple of the footprint's average radius
@@ -36,6 +39,10 @@ export const DEFAULT_PARAMS: IslandParams = {
   edgeBand: 0.45,
   heightNoiseFrequency: 0.25,
   heightNoiseAmplitude: 0.5,
+  // at the other defaults the 4th octave's wavelength is only about two ring
+  // spacings, right at the limit of what the rings can resolve
+  heightNoiseOctaves: 4,
+  heightNoisePersistence: 0.5,
 
   undersideRingCount: 8,
   // keeps seed 42 at about the fixed depth of 8 it had before
@@ -64,6 +71,12 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   heightNoiseFrequency: { min: 0, max: 1 },
   // also capped at plateauHeight, see clampParams
   heightNoiseAmplitude: { min: 0, max: 4 },
+  // fbm divides by the summed amplitudes, so 0 octaves would be 0 / 0. at the
+  // default frequency the 7th and 8th are already finer than the tightest ring
+  // spacing can resolve
+  heightNoiseOctaves: { min: 1, max: 8, integer: true },
+  // past 1 the finest octaves would outweigh the broad ones
+  heightNoisePersistence: { min: 0, max: 1 },
 
   undersideRingCount: { min: 1, max: 32, integer: true },
   // at 0 a flat top and a flat underside close on each other with no volume
