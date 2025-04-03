@@ -7,6 +7,8 @@ export type IslandParams = {
   // how far the domain warp can push the radius noise's sample point, in noise
   // space
   footprintWarp: number
+  // length over width of the stretch along a random axis. 1 leaves it round
+  footprintElongation: number
   footprintPoints: number
 
   topRingCount: number
@@ -34,6 +36,7 @@ export const DEFAULT_PARAMS: IslandParams = {
   // 0.8 was already getting wiggly, 0.5 mostly gave lumpy circles
   footprintNoiseFrequency: 0.65,
   footprintWarp: 0.5,
+  footprintElongation: 1.4,
   footprintPoints: 64,
 
   topRingCount: 16,
@@ -68,6 +71,7 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   // the radius stays inside base * (1 +- irregularity) at any warp, but past
   // about 1 it mostly adds jagged spikes
   footprintWarp: { min: 0, max: 2 },
+  footprintElongation: { min: 1, max: 3 },
   // 3 is the fewest that still makes an outline
   footprintPoints: { min: 3, max: 128, integer: true },
 

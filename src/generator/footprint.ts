@@ -20,6 +20,8 @@ export function generateFootprint(rng: Rng, params: IslandParams) {
   const pointCount = params.footprintPoints
   const frequency = params.footprintNoiseFrequency
   const noise = createNoise2D(rng)
+  // half a turn covers every axis, the stretch goes both ways along it
+  const stretchAngle = rng.range(0, Math.PI)
   const outline: Point2[] = []
   for (let index = 0; index < pointCount; index++) {
     const angle = (index / pointCount) * Math.PI * 2
@@ -44,7 +46,24 @@ export function generateFootprint(rng: Rng, params: IslandParams) {
       baseRadius * (1 + params.footprintIrregularity * offset),
       baseRadius * MIN_RADIUS_FRACTION,
     )
-    outline.push({ x: cos * radius, y: sin * radius })
+    const point = { x: cos * radius, y: sin * radius }
+    outline.push(stretch(point, stretchAngle, params.footprintElongation))
   }
   return outline
+}
+
+// longer along the axis and narrower across it by the same factor, so the area
+// stays the same. a linear map with a positive determinant (1 here) keeps the
+// points in the same order around the center, so the outline stays one radius
+// per angle
+function stretch(point: Point2, axisAngle: number, elongation: number) {
+  const axisX = Math.cos(axisAngle)
+  const axisY = Math.sin(axisAngle)
+  const factor = Math.sqrt(elongation)
+  const along = (point.x * axisX + point.y * axisY) * factor
+  const across = (point.y * axisX - point.x * axisY) / factor
+  return {
+    x: along * axisX - across * axisY,
+    y: along * axisY + across * axisX,
+  }
 }
