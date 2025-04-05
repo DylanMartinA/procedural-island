@@ -6,13 +6,15 @@ import { createRng } from '../random'
 const BASE_RADIUS = DEFAULT_PARAMS.footprintRadius
 const SEEDS = [1, 2, 3, 42, 1000]
 
-// unstretched, so the radius at each angle comes from the noise alone
+// unstretched and without lobes, so the radius at each angle comes from the
+// noise alone
 function outlineFor(seed: number, irregularity: number, pointCount: number) {
   return generateFootprint(createRng(seed), {
     ...DEFAULT_PARAMS,
     footprintIrregularity: irregularity,
     footprintPoints: pointCount,
     footprintElongation: 1,
+    footprintLobeChance: 0,
   })
 }
 

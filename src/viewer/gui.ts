@@ -14,6 +14,8 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
       ['footprintNoiseFrequency', 'noise frequency'],
       ['footprintWarp', 'warp'],
       ['footprintElongation', 'elongation'],
+      ['footprintLobeChance', 'lobe chance'],
+      ['footprintLobeSize', 'lobe size'],
       ['footprintPoints', 'points'],
     ],
   },

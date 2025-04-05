@@ -9,6 +9,11 @@ export type IslandParams = {
   footprintWarp: number
   // length over width of the stretch along a random axis. 1 leaves it round
   footprintElongation: number
+  // odds that an island gets one or two lobes bulging out of its outline
+  footprintLobeChance: number
+  // how far a lobe reaches past the rest of the outline, as a fraction of the
+  // radius
+  footprintLobeSize: number
   footprintPoints: number
 
   topRingCount: number
@@ -37,6 +42,8 @@ export const DEFAULT_PARAMS: IslandParams = {
   footprintNoiseFrequency: 0.65,
   footprintWarp: 0.5,
   footprintElongation: 1.4,
+  footprintLobeChance: 0.5,
+  footprintLobeSize: 0.5,
   footprintPoints: 64,
 
   topRingCount: 16,
@@ -72,6 +79,8 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   // about 1 it mostly adds jagged spikes
   footprintWarp: { min: 0, max: 2 },
   footprintElongation: { min: 1, max: 3 },
+  footprintLobeChance: { min: 0, max: 1 },
+  footprintLobeSize: { min: 0, max: 1 },
   // 3 is the fewest that still makes an outline
   footprintPoints: { min: 3, max: 128, integer: true },
 

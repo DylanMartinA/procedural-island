@@ -15,6 +15,10 @@ const WARP_SAMPLE_OFFSET = 31.7
 // spikier bumps. at half it reshapes the bumps that are already there
 const WARP_FREQUENCY_RATIO = 0.5
 
+// radians either side of a lobe's center. 0.4 made pointed spurs, 0.9 just
+// broad bulges
+const LOBE_HALF_WIDTH = 0.6
+
 export function generateFootprint(rng: Rng, params: IslandParams) {
   const baseRadius = params.footprintRadius
   const pointCount = params.footprintPoints
@@ -22,6 +26,7 @@ export function generateFootprint(rng: Rng, params: IslandParams) {
   const noise = createNoise2D(rng)
   // half a turn covers every axis, the stretch goes both ways along it
   const stretchAngle = rng.range(0, Math.PI)
+  const lobeAngles = placeLobes(rng, params.footprintLobeChance)
   const outline: Point2[] = []
   for (let index = 0; index < pointCount; index++) {
     const angle = (index / pointCount) * Math.PI * 2
@@ -42,14 +47,40 @@ export function generateFootprint(rng: Rng, params: IslandParams) {
       sampleX + params.footprintWarp * warpX,
       sampleY + params.footprintWarp * warpY,
     )
-    const radius = Math.max(
-      baseRadius * (1 + params.footprintIrregularity * offset),
-      baseRadius * MIN_RADIUS_FRACTION,
-    )
+    let lobes = 0
+    for (const lobeAngle of lobeAngles) lobes += lobeBump(angle, lobeAngle)
+    const shape =
+      1 +
+      params.footprintIrregularity * offset +
+      params.footprintLobeSize * lobes
+    const radius = baseRadius * Math.max(shape, MIN_RADIUS_FRACTION)
     const point = { x: cos * radius, y: sin * radius }
     outline.push(stretch(point, stretchAngle, params.footprintElongation))
   }
   return outline
+}
+
+// always the same draws whatever the chance, so dragging the chance slider
+// doesn't reshuffle the noise drawn after the footprint
+function placeLobes(rng: Rng, chance: number) {
+  const roll = rng.next()
+  const twoLobes = rng.next() < 0.5
+  const firstAngle = rng.range(0, Math.PI * 2)
+  // at least a quarter turn round, so the two never overlap into one big lobe
+  const secondAngle = firstAngle + rng.range(Math.PI / 2, Math.PI * 1.5)
+  if (roll >= chance) return []
+  return twoLobes ? [firstAngle, secondAngle] : [firstAngle]
+}
+
+// raised cosine, 1 at the lobe's center easing to 0 at the half width with no
+// kink where it meets the rest of the outline
+function lobeBump(angle: number, lobeAngle: number) {
+  const turn = Math.PI * 2
+  // wrapped into [-pi, pi] so a lobe near 0 reaches across the seam
+  const difference = angle - lobeAngle
+  const distance = Math.abs(difference - turn * Math.round(difference / turn))
+  if (distance >= LOBE_HALF_WIDTH) return 0
+  return (1 + Math.cos((Math.PI * distance) / LOBE_HALF_WIDTH)) / 2
 }
 
 // longer along the axis and narrower across it by the same factor, so the area
