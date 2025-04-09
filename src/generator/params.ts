@@ -4,6 +4,16 @@ export type IslandParams = {
   // radius of the circle traced through noise space. bigger means more,
   // smaller bumps
   footprintNoiseFrequency: number
+  // how far the domain warp can push the radius noise's sample point, in noise
+  // space
+  footprintWarp: number
+  // length over width of the stretch along a random axis. 1 leaves it round
+  footprintElongation: number
+  // odds that an island gets one or two lobes bulging out of its outline
+  footprintLobeChance: number
+  // how far a lobe reaches past the rest of the outline, as a fraction of the
+  // radius
+  footprintLobeSize: number
   footprintPoints: number
 
   topRingCount: number
@@ -30,6 +40,17 @@ export const DEFAULT_PARAMS: IslandParams = {
   footprintIrregularity: 0.35,
   // 0.8 was already getting wiggly, 0.5 mostly gave lumpy circles
   footprintNoiseFrequency: 0.65,
+  // from outlines of a spread of seeds: 0.25 still read as round blobs, 0.75
+  // started notching the outline
+  footprintWarp: 0.5,
+  // 1.25 got lost under the noise, 1.7 made every island an oval first. 1.4
+  // looked fine alone, but lobes on the long axis stretched into long spurs
+  footprintElongation: 1.3,
+  // half of a 32 seed spread had lobes and it didn't look repetitive
+  footprintLobeChance: 0.5,
+  // 0.3 lobes were lost among the noise bumps. at 0.5 a lobe landing on a noise
+  // peak could grow into a thin spur, 0.4 keeps those shorter
+  footprintLobeSize: 0.4,
   footprintPoints: 64,
 
   topRingCount: 16,
@@ -61,6 +82,12 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   // past 1, more and more of the outline just sits on the min radius floor
   footprintIrregularity: { min: 0, max: 1 },
   footprintNoiseFrequency: { min: 0, max: 2 },
+  // the radius stays inside base * (1 +- irregularity) at any warp, but past
+  // about 1 it mostly adds jagged spikes
+  footprintWarp: { min: 0, max: 2 },
+  footprintElongation: { min: 1, max: 3 },
+  footprintLobeChance: { min: 0, max: 1 },
+  footprintLobeSize: { min: 0, max: 1 },
   // 3 is the fewest that still makes an outline
   footprintPoints: { min: 3, max: 128, integer: true },
 
