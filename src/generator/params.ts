@@ -40,10 +40,17 @@ export const DEFAULT_PARAMS: IslandParams = {
   footprintIrregularity: 0.35,
   // 0.8 was already getting wiggly, 0.5 mostly gave lumpy circles
   footprintNoiseFrequency: 0.65,
+  // from outlines of a spread of seeds: 0.25 still read as round blobs, 0.75
+  // started notching the outline
   footprintWarp: 0.5,
-  footprintElongation: 1.4,
+  // 1.25 got lost under the noise, 1.7 made every island an oval first. 1.4
+  // looked fine alone, but lobes on the long axis stretched into long spurs
+  footprintElongation: 1.3,
+  // half of a 32 seed spread had lobes and it didn't look repetitive
   footprintLobeChance: 0.5,
-  footprintLobeSize: 0.5,
+  // 0.3 lobes were lost among the noise bumps. at 0.5 a lobe landing on a noise
+  // peak could grow into a thin spur, 0.4 keeps those shorter
+  footprintLobeSize: 0.4,
   footprintPoints: 64,
 
   topRingCount: 16,
