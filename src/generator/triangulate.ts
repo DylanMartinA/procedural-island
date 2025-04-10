@@ -1,0 +1,181 @@
+import type { Point2 } from './footprint'
+
+// indices into the points passed in, counter-clockwise
+export type Triangle = [number, number, number]
+
+// a triangle plus what's needed to test whether a point is inside its
+// circumcircle. for triangles touching a corner at infinity that circle has
+// opened up into a half-plane, inside meaning normal . (point - origin) > 0
+type WorkingTriangle = { corners: Triangle } & (
+  | { centerX: number; centerY: number; radiusSquared: number }
+  | { originX: number; originY: number; normalX: number; normalY: number }
+)
+
+// the corners of the starting triangle, as directions to points infinitely
+// far away. a finite starting triangle, even one 100 times the size of the
+// points, regularly cut triangles off the convex hull
+const SUPER_DIRECTIONS: Point2[] = [
+  { x: 0, y: 1 },
+  { x: -Math.sqrt(3) / 2, y: -0.5 },
+  { x: Math.sqrt(3) / 2, y: -0.5 },
+]
+
+type HoleEdge = { from: number; to: number; owner: WorkingTriangle }
+
+// bowyer-watson. starts from a triangle around everything, then adds points
+// one at a time: each one knocks out the triangles whose circumcircle it falls
+// inside, and the hole left behind gets refilled with a fan out to the new
+// point. every triangle gets checked for every point, fine at a few thousand
+export function triangulate(points: Point2[]): Triangle[] {
+  const pointCount = points.length
+  const vertexCount = pointCount + SUPER_DIRECTIONS.length
+  const [top, left, right] = [pointCount, pointCount + 1, pointCount + 2]
+
+  function isSuper(vertex: number) {
+    return vertex >= pointCount
+  }
+
+  // strictly left of the edge going from -> to. an end at infinity makes the
+  // edge a ray along its direction
+  function leftOf(from: number, to: number, point: Point2) {
+    if (isSuper(from) && isSuper(to)) return true
+    if (isSuper(to)) {
+      const direction = SUPER_DIRECTIONS[to - pointCount]
+      return cross(direction, point, points[from]) > 0
+    }
+    if (isSuper(from)) {
+      const direction = SUPER_DIRECTIONS[from - pointCount]
+      return cross(direction, point, points[to]) < 0
+    }
+    const start = points[from]
+    const end = points[to]
+    const along = { x: end.x - start.x, y: end.y - start.y }
+    return cross(along, point, start) > 0
+  }
+
+  // the hole's outline is every edge only one removed triangle has. the rest
+  // sat between two removed triangles, inside the hole. each edge keeps the
+  // direction its triangle went round in
+  function holeEdges(removed: Set<WorkingTriangle>) {
+    const edges = new Map<number, HoleEdge | null>()
+    for (const owner of removed) {
+      const [a, b, c] = owner.corners
+      for (const [from, to] of [
+        [a, b],
+        [b, c],
+        [c, a],
+      ]) {
+        const key = Math.min(from, to) * vertexCount + Math.max(from, to)
+        edges.set(key, edges.has(key) ? null : { from, to, owner })
+      }
+    }
+    return [...edges.values()].filter((edge) => edge !== null)
+  }
+
+  function workingTriangle(corners: Triangle): WorkingTriangle {
+    const superCount = corners.filter(isSuper).length
+    if (superCount === 0) return withCircumcircle(points, corners)
+    if (superCount === 1) {
+      // turned so the corner at infinity comes last. its circle opens out
+      // into everything left of the edge between the other two
+      const turn = corners.findIndex(isSuper) + 1
+      const a = points[corners[turn % 3]]
+      const b = points[corners[(turn + 1) % 3]]
+      return {
+        corners,
+        originX: a.x,
+        originY: a.y,
+        normalX: a.y - b.y,
+        normalY: b.x - a.x,
+      }
+    }
+    // with two corners at infinity the circle opens out away from the third
+    // direction, through the one real corner
+    const real = points[corners.find((corner) => !isSuper(corner))!]
+    const missing = [top, left, right].find(
+      (corner) => !corners.includes(corner),
+    )!
+    const away = SUPER_DIRECTIONS[missing - pointCount]
+    return {
+      corners,
+      originX: real.x,
+      originY: real.y,
+      normalX: -away.x,
+      normalY: -away.y,
+    }
+  }
+
+  // the first point is inside the starting triangle, so it starts as a fan
+  let triangles = [
+    workingTriangle([top, left, 0]),
+    workingTriangle([left, right, 0]),
+    workingTriangle([right, top, 0]),
+  ]
+
+  for (let index = 1; index < pointCount; index++) {
+    const point = points[index]
+    const removed = new Set(
+      triangles.filter((triangle) => insideCircumcircle(triangle, point)),
+    )
+    // points that are nearly on one circle, like an outline with no noise on
+    // it, get circle tests that don't agree with each other, and the hole can
+    // come out with edges the new point isn't left of. the fan off those would
+    // be flipped, so their triangles go back in until every edge faces it
+    let edges = holeEdges(removed)
+    let misfits = edges.filter((edge) => !leftOf(edge.from, edge.to, point))
+    while (misfits.length > 0) {
+      for (const edge of misfits) removed.delete(edge.owner)
+      edges = holeEdges(removed)
+      misfits = edges.filter((edge) => !leftOf(edge.from, edge.to, point))
+    }
+    triangles = triangles.filter((triangle) => !removed.has(triangle))
+    for (const edge of edges) {
+      triangles.push(workingTriangle([edge.from, edge.to, index]))
+    }
+  }
+
+  const result: Triangle[] = []
+  for (const { corners } of triangles) {
+    if (!corners.some(isSuper)) result.push(corners)
+  }
+  return result
+}
+
+// z of (direction x (point - origin)), positive when the point is to the left
+function cross(direction: Point2, point: Point2, origin: Point2) {
+  return direction.x * (point.y - origin.y) - direction.y * (point.x - origin.x)
+}
+
+// strictly inside, so a point right on a circle leaves the triangle be
+function insideCircumcircle(triangle: WorkingTriangle, point: Point2) {
+  if ('radiusSquared' in triangle) {
+    const offsetX = point.x - triangle.centerX
+    const offsetY = point.y - triangle.centerY
+    return offsetX * offsetX + offsetY * offsetY < triangle.radiusSquared
+  }
+  const offsetX = point.x - triangle.originX
+  const offsetY = point.y - triangle.originY
+  return triangle.normalX * offsetX + triangle.normalY * offsetY > 0
+}
+
+// worked out relative to the first corner to keep the numbers small
+function withCircumcircle(points: Point2[], corners: Triangle) {
+  const a = points[corners[0]]
+  const b = points[corners[1]]
+  const c = points[corners[2]]
+  const bX = b.x - a.x
+  const bY = b.y - a.y
+  const cX = c.x - a.x
+  const cY = c.y - a.y
+  const twiceArea = bX * cY - bY * cX
+  const bLengthSquared = bX * bX + bY * bY
+  const cLengthSquared = cX * cX + cY * cY
+  const centerX = (cY * bLengthSquared - bY * cLengthSquared) / (2 * twiceArea)
+  const centerY = (bX * cLengthSquared - cX * bLengthSquared) / (2 * twiceArea)
+  return {
+    corners,
+    centerX: a.x + centerX,
+    centerY: a.y + centerY,
+    radiusSquared: centerX * centerX + centerY * centerY,
+  }
+}
