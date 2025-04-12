@@ -44,3 +44,10 @@ export function interiorPoints(footprint: Point2[], rng: Rng) {
   }
   return points
 }
+
+// the outline goes first, so outline point i is top point i. the underside
+// hangs its rings off those same points, which is what lets the two halves
+// meet without a seam
+export function topPoints(footprint: Point2[], rng: Rng) {
+  return [...footprint, ...interiorPoints(footprint, rng)]
+}

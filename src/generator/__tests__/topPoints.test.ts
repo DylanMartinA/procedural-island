@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { generateFootprint, type Point2 } from '../footprint'
 import { DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
-import { interiorPoints } from '../topPoints'
+import { interiorPoints, topPoints } from '../topPoints'
 
 const SEEDS = [1, 2, 3, 42, 1000]
 // stretched hard with big lobes, for outlines with long thin parts
@@ -45,5 +45,17 @@ describe('interiorPoints', () => {
     const first = interiorPoints(footprint, createRng(42))
     const second = interiorPoints(footprint, createRng(42))
     expect(second).toEqual(first)
+  })
+})
+
+describe('topPoints', () => {
+  it('starts with the outline itself, then the interior', () => {
+    for (const seed of SEEDS) {
+      const footprint = generateFootprint(createRng(seed), DEFAULT_PARAMS)
+      const points = topPoints(footprint, createRng(seed))
+      expect(points.slice(0, footprint.length)).toEqual(footprint)
+      const interior = interiorPoints(footprint, createRng(seed))
+      expect(points.slice(footprint.length)).toEqual(interior)
+    }
   })
 })
