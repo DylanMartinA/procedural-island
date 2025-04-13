@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { generateFootprint, type Point2 } from '../footprint'
 import { DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
-import { interiorPoints, topPoints } from '../topPoints'
+import { interiorPoints, topPoints, topTriangles } from '../topPoints'
 
 const SEEDS = [1, 2, 3, 42, 1000]
 // stretched hard with big lobes, for outlines with long thin parts
@@ -11,6 +11,14 @@ const STRETCHED = {
   footprintElongation: 3,
   footprintLobeChance: 1,
   footprintLobeSize: 1,
+}
+
+// a noisy, spiky outline whose own points crowd some of its edges
+const SPIKY = {
+  ...DEFAULT_PARAMS,
+  footprintIrregularity: 1,
+  footprintWarp: 2,
+  footprintElongation: 2,
 }
 
 // ray casting, so it doesn't lean on the radius math interiorPoints uses
@@ -56,6 +64,49 @@ describe('topPoints', () => {
       expect(points.slice(0, footprint.length)).toEqual(footprint)
       const interior = interiorPoints(footprint, createRng(seed))
       expect(points.slice(footprint.length)).toEqual(interior)
+    }
+  })
+})
+
+describe('topTriangles', () => {
+  it('covers the footprint exactly and closes along every outline edge', () => {
+    for (const params of [DEFAULT_PARAMS, STRETCHED, SPIKY]) {
+      for (const seed of SEEDS) {
+        const footprint = generateFootprint(createRng(seed), params)
+        const points = topPoints(footprint, createRng(seed))
+        const triangles = topTriangles(points, footprint)
+        const edgeCounts = new Map<string, number>()
+        let area = 0
+        for (const [a, b, c] of triangles) {
+          const [pa, pb, pc] = [points[a], points[b], points[c]]
+          const twiceArea =
+            (pb.x - pa.x) * (pc.y - pa.y) - (pb.y - pa.y) * (pc.x - pa.x)
+          expect(twiceArea).toBeGreaterThan(0)
+          area += twiceArea / 2
+          for (const edge of [`${a} ${b}`, `${b} ${c}`, `${c} ${a}`]) {
+            edgeCounts.set(edge, (edgeCounts.get(edge) ?? 0) + 1)
+          }
+        }
+        // each outline edge once, going round the same way the outline does
+        const count = footprint.length
+        const outlineEdges = new Set(
+          footprint.map((_, index) => `${index} ${(index + 1) % count}`),
+        )
+        for (const edge of outlineEdges) expect(edgeCounts.get(edge)).toBe(1)
+        // and every other edge between two triangles going opposite ways
+        for (const [edge, edgeCount] of edgeCounts) {
+          expect(edgeCount).toBe(1)
+          if (outlineEdges.has(edge)) continue
+          const [from, to] = edge.split(' ')
+          expect(edgeCounts.has(`${to} ${from}`), edge).toBe(true)
+        }
+        let outlineArea = 0
+        footprint.forEach((point, index) => {
+          const next = footprint[(index + 1) % count]
+          outlineArea += (point.x * next.y - next.x * point.y) / 2
+        })
+        expect(area).toBeCloseTo(outlineArea, 6)
+      }
     }
   })
 })
