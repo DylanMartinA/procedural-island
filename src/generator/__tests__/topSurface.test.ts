@@ -3,36 +3,30 @@ import { generateFootprint } from '../footprint'
 import { buildIslandMesh, computeVertexNormals } from '../mesh'
 import { DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
-import { buildRingLayout, topSurfaceHeights } from '../topSurface'
+import { topPoints, topTriangles } from '../topPoints'
+import { buildRingLayout, createHeightField, pointHeights } from '../topSurface'
 import { buildUnderside } from '../underside'
 
 const SEEDS = [1, 2, 3, 42, 1000]
 const UNDERSIDE_RING_COUNT = DEFAULT_PARAMS.undersideRingCount
 
-function buildIsland(seed: number, pointCount: number, ringCount: number) {
-  const params = {
-    ...DEFAULT_PARAMS,
-    footprintPoints: pointCount,
-    topRingCount: ringCount,
-  }
+// the same steps in the same order as generateIsland
+function buildIsland(
+  seed: number,
+  pointCount = DEFAULT_PARAMS.footprintPoints,
+) {
+  const params = { ...DEFAULT_PARAMS, footprintPoints: pointCount }
   const rng = createRng(seed)
   const footprint = generateFootprint(rng, params)
-  const layout = buildRingLayout(footprint, ringCount)
-  const heights = topSurfaceHeights(layout, rng, params)
+  const heightAt = createHeightField(rng, params)
   const underside = buildUnderside(footprint, rng, params)
-  const { positions, indices } = buildIslandMesh(layout, heights, underside)
+  const points = topPoints(footprint, rng, params)
+  const triangles = topTriangles(points, footprint)
+  const heights = pointHeights(points, footprint, heightAt)
+  const top = { points, heights, triangles }
+  const { positions, indices } = buildIslandMesh(top, underside)
   const normals = computeVertexNormals(positions, indices)
-  return { footprint, layout, mesh: { positions, normals, indices } }
-}
-
-// the top surface's vertices and triangles come first in the mesh
-function topVertexCount(pointCount: number, ringCount: number) {
-  return 1 + ringCount * pointCount
-}
-
-function topTriangleCount(pointCount: number, ringCount: number) {
-  // a fan of pointCount triangles, then two per quad between rings
-  return pointCount + 2 * pointCount * (ringCount - 1)
+  return { footprint, top, mesh: { positions, normals, indices } }
 }
 
 function faceNormalY(positions: Float32Array, a: number, b: number, c: number) {
@@ -45,26 +39,23 @@ function faceNormalY(positions: Float32Array, a: number, b: number, c: number) {
 
 describe('top surface', () => {
   it('has one ring per ring count, each with the footprint point count', () => {
-    const { layout } = buildIsland(1, 48, 10)
+    const footprint = generateFootprint(createRng(1), {
+      ...DEFAULT_PARAMS,
+      footprintPoints: 48,
+    })
+    const layout = buildRingLayout(footprint, 10)
     expect(layout.rings).toHaveLength(10)
     for (const ring of layout.rings) expect(ring).toHaveLength(48)
   })
 
-  it('matches vertex and index counts to the ring and point counts', () => {
-    for (const [pointCount, ringCount] of [
-      [3, 1],
-      [16, 4],
-      [64, 16],
-    ]) {
-      const { mesh } = buildIsland(1, pointCount, ringCount)
+  it('matches vertex and index counts to the top points and triangles', () => {
+    for (const pointCount of [3, 16, 64]) {
+      const { top, mesh } = buildIsland(1, pointCount)
       // underside rings plus the tip. quads from the rim down, then a fan
       const vertexCount =
-        topVertexCount(pointCount, ringCount) +
-        UNDERSIDE_RING_COUNT * pointCount +
-        1
+        top.points.length + UNDERSIDE_RING_COUNT * pointCount + 1
       const triangleCount =
-        topTriangleCount(pointCount, ringCount) +
-        pointCount * (2 * UNDERSIDE_RING_COUNT + 1)
+        top.triangles.length + pointCount * (2 * UNDERSIDE_RING_COUNT + 1)
       expect(mesh.positions).toHaveLength(vertexCount * 3)
       expect(mesh.normals).toHaveLength(vertexCount * 3)
       expect(mesh.indices).toHaveLength(triangleCount * 3)
@@ -74,9 +65,13 @@ describe('top surface', () => {
 
   it('faces every top triangle up', () => {
     for (const seed of SEEDS) {
-      const { positions, indices } = buildIsland(seed, 64, 16).mesh
-      const topIndexCount = topTriangleCount(64, 16) * 3
-      for (let triangle = 0; triangle < topIndexCount; triangle += 3) {
+      const { top, mesh } = buildIsland(seed)
+      const { positions, indices } = mesh
+      for (
+        let triangle = 0;
+        triangle < top.triangles.length * 3;
+        triangle += 3
+      ) {
         const normalY = faceNormalY(
           positions,
           indices[triangle],
@@ -90,8 +85,9 @@ describe('top surface', () => {
 
   it('gives unit vertex normals, pointing up on the top surface', () => {
     for (const seed of SEEDS) {
-      const { normals } = buildIsland(seed, 64, 16).mesh
-      const topEnd = topVertexCount(64, 16) * 3
+      const { top, mesh } = buildIsland(seed)
+      const { normals } = mesh
+      const topEnd = top.points.length * 3
       for (let vertex = 0; vertex < normals.length; vertex += 3) {
         const x = normals[vertex]
         const y = normals[vertex + 1]
@@ -104,20 +100,29 @@ describe('top surface', () => {
 
   it('puts the rim on the footprint at y = 0', () => {
     for (const seed of SEEDS) {
-      const { footprint, mesh } = buildIsland(seed, 64, 16)
-      const rimStart = 1 + 15 * 64
+      const { footprint, mesh } = buildIsland(seed)
       footprint.forEach((point, index) => {
-        const vertex = (rimStart + index) * 3
-        expect(mesh.positions[vertex]).toBeCloseTo(point.x, 5)
-        expect(mesh.positions[vertex + 1]).toBe(0)
-        expect(mesh.positions[vertex + 2]).toBeCloseTo(point.y, 5)
+        expect(mesh.positions[index * 3]).toBeCloseTo(point.x, 5)
+        expect(mesh.positions[index * 3 + 1]).toBe(0)
+        expect(mesh.positions[index * 3 + 2]).toBeCloseTo(point.y, 5)
       })
     }
   })
 
+  it('keeps the inside above the rim and under the plateau plus its noise', () => {
+    const { plateauHeight, heightNoiseAmplitude } = DEFAULT_PARAMS
+    for (const seed of SEEDS) {
+      const { footprint, top } = buildIsland(seed)
+      for (const height of top.heights.slice(footprint.length)) {
+        expect(height).toBeGreaterThan(0)
+        expect(height).toBeLessThanOrEqual(plateauHeight + heightNoiseAmplitude)
+      }
+    }
+  })
+
   it('gives the same mesh for the same seed', () => {
-    const first = buildIsland(42, 64, 16).mesh
-    const second = buildIsland(42, 64, 16).mesh
+    const first = buildIsland(42).mesh
+    const second = buildIsland(42).mesh
     expect(second.positions).toEqual(first.positions)
     expect(second.normals).toEqual(first.normals)
     expect(second.indices).toEqual(first.indices)

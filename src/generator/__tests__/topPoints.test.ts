@@ -5,6 +5,7 @@ import { createRng } from '../random'
 import { interiorPoints, topPoints, topTriangles } from '../topPoints'
 
 const SEEDS = [1, 2, 3, 42, 1000]
+const SPACING = 0.5
 // stretched hard with big lobes, for outlines with long thin parts
 const STRETCHED = {
   ...DEFAULT_PARAMS,
@@ -39,7 +40,7 @@ describe('interiorPoints', () => {
     for (const params of [DEFAULT_PARAMS, STRETCHED]) {
       for (const seed of SEEDS) {
         const footprint = generateFootprint(createRng(seed), params)
-        const points = interiorPoints(footprint, createRng(seed))
+        const points = interiorPoints(footprint, createRng(seed), SPACING)
         expect(points.length).toBeGreaterThan(100)
         for (const point of points) {
           expect(insidePolygon(footprint, point)).toBe(true)
@@ -50,8 +51,8 @@ describe('interiorPoints', () => {
 
   it('gives the same points for the same seed', () => {
     const footprint = generateFootprint(createRng(42), DEFAULT_PARAMS)
-    const first = interiorPoints(footprint, createRng(42))
-    const second = interiorPoints(footprint, createRng(42))
+    const first = interiorPoints(footprint, createRng(42), SPACING)
+    const second = interiorPoints(footprint, createRng(42), SPACING)
     expect(second).toEqual(first)
   })
 })
@@ -60,11 +61,24 @@ describe('topPoints', () => {
   it('starts with the outline itself, then the interior', () => {
     for (const seed of SEEDS) {
       const footprint = generateFootprint(createRng(seed), DEFAULT_PARAMS)
-      const points = topPoints(footprint, createRng(seed))
+      const points = topPoints(footprint, createRng(seed), DEFAULT_PARAMS)
       expect(points.slice(0, footprint.length)).toEqual(footprint)
-      const interior = interiorPoints(footprint, createRng(seed))
-      expect(points.slice(footprint.length)).toEqual(interior)
+      const interior = points.slice(footprint.length)
+      expect(interior.length).toBeGreaterThan(100)
+      for (const point of interior) {
+        expect(insidePolygon(footprint, point)).toBe(true)
+      }
     }
+  })
+
+  it('spaces the points in proportion to the footprint radius', () => {
+    // a bigger island gets the same number of points, just further apart
+    const counts = [3, 12].map((footprintRadius) => {
+      const params = { ...DEFAULT_PARAMS, footprintRadius }
+      const footprint = generateFootprint(createRng(42), params)
+      return topPoints(footprint, createRng(42), params).length
+    })
+    expect(counts[1]).toBe(counts[0])
   })
 })
 
@@ -73,7 +87,7 @@ describe('topTriangles', () => {
     for (const params of [DEFAULT_PARAMS, STRETCHED, SPIKY]) {
       for (const seed of SEEDS) {
         const footprint = generateFootprint(createRng(seed), params)
-        const points = topPoints(footprint, createRng(seed))
+        const points = topPoints(footprint, createRng(seed), params)
         const triangles = topTriangles(points, footprint)
         const edgeCounts = new Map<string, number>()
         let area = 0

@@ -3,23 +3,26 @@ import { generateFootprint } from '../footprint'
 import { buildIslandMesh } from '../mesh'
 import { DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
-import { buildRingLayout, topSurfaceHeights } from '../topSurface'
+import { topPoints, topTriangles } from '../topPoints'
+import { createHeightField, pointHeights } from '../topSurface'
 import { buildUnderside } from '../underside'
 
 const SEEDS = [1, 2, 3, 42, 1000]
 const POINT_COUNT = DEFAULT_PARAMS.footprintPoints
-const RING_COUNT = DEFAULT_PARAMS.topRingCount
-const RIM_START = 1 + (RING_COUNT - 1) * POINT_COUNT
-const TOP_TRIANGLE_COUNT = POINT_COUNT * (2 * RING_COUNT - 1)
 
+// the same steps in the same order as generateIsland
 function buildIsland(seed: number) {
   const rng = createRng(seed)
   const footprint = generateFootprint(rng, DEFAULT_PARAMS)
-  const layout = buildRingLayout(footprint, RING_COUNT)
-  const heights = topSurfaceHeights(layout, rng, DEFAULT_PARAMS)
+  const heightAt = createHeightField(rng, DEFAULT_PARAMS)
   const underside = buildUnderside(footprint, rng, DEFAULT_PARAMS)
-  const mesh = buildIslandMesh(layout, heights, underside)
-  return { footprint, underside, mesh }
+  const points = topPoints(footprint, rng, DEFAULT_PARAMS)
+  const triangles = topTriangles(points, footprint)
+  const heights = pointHeights(points, footprint, heightAt)
+  const mesh = buildIslandMesh({ points, heights, triangles }, underside)
+  // the top's triangles come first in the index list
+  const topIndexCount = triangles.length * 3
+  return { footprint, underside, mesh, topIndexCount }
 }
 
 function distanceFromAxis(point: { x: number; y: number }) {
@@ -56,17 +59,17 @@ describe('underside', () => {
 
   it('hangs the underside off the rim vertices instead of copies', () => {
     for (const seed of SEEDS) {
-      const { positions, indices } = buildIsland(seed).mesh
-      const usedByUnderside = new Set(indices.slice(TOP_TRIANGLE_COUNT * 3))
+      const { mesh, topIndexCount } = buildIsland(seed)
+      const { positions, indices } = mesh
+      const usedByUnderside = new Set(indices.slice(topIndexCount))
       const rimPositions = new Set<string>()
-      for (let point = 0; point < POINT_COUNT; point++) {
-        const vertex = RIM_START + point
+      // the rim is the outline, the first of the top's points
+      for (let vertex = 0; vertex < POINT_COUNT; vertex++) {
         expect(usedByUnderside.has(vertex)).toBe(true)
         rimPositions.add(positions.slice(vertex * 3, vertex * 3 + 3).join())
       }
       const vertexCount = positions.length / 3
-      for (let vertex = 0; vertex < vertexCount; vertex++) {
-        if (vertex >= RIM_START && vertex < RIM_START + POINT_COUNT) continue
+      for (let vertex = POINT_COUNT; vertex < vertexCount; vertex++) {
         const position = positions.slice(vertex * 3, vertex * 3 + 3).join()
         expect(rimPositions.has(position)).toBe(false)
       }
@@ -75,8 +78,9 @@ describe('underside', () => {
 
   it('faces every underside triangle away from the axis or down', () => {
     for (const seed of SEEDS) {
-      const { positions, indices } = buildIsland(seed).mesh
-      const undersideIndices = indices.slice(TOP_TRIANGLE_COUNT * 3)
+      const { mesh, topIndexCount } = buildIsland(seed)
+      const { positions, indices } = mesh
+      const undersideIndices = indices.slice(topIndexCount)
       for (let start = 0; start < undersideIndices.length; start += 3) {
         const [a, b, c] = [0, 1, 2].map((corner) => {
           const vertex = undersideIndices[start + corner] * 3
