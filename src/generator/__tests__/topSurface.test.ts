@@ -4,7 +4,7 @@ import { buildIslandMesh, computeVertexNormals } from '../mesh'
 import { DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
 import { topPoints, topTriangles } from '../topPoints'
-import { buildRingLayout, createHeightField, pointHeights } from '../topSurface'
+import { createHeightField, pointHeights } from '../topSurface'
 import { buildUnderside } from '../underside'
 
 const SEEDS = [1, 2, 3, 42, 1000]
@@ -38,16 +38,6 @@ function faceNormalY(positions: Float32Array, a: number, b: number, c: number) {
 }
 
 describe('top surface', () => {
-  it('has one ring per ring count, each with the footprint point count', () => {
-    const footprint = generateFootprint(createRng(1), {
-      ...DEFAULT_PARAMS,
-      footprintPoints: 48,
-    })
-    const layout = buildRingLayout(footprint, 10)
-    expect(layout.rings).toHaveLength(10)
-    for (const ring of layout.rings) expect(ring).toHaveLength(48)
-  })
-
   it('matches vertex and index counts to the top points and triangles', () => {
     for (const pointCount of [3, 16, 64]) {
       const { top, mesh } = buildIsland(1, pointCount)

@@ -4,52 +4,8 @@ import { createNoise2D } from './noise'
 import type { IslandParams } from './params'
 import type { Rng } from './random'
 
-export type RingLayout = {
-  center: Point2
-  // innermost first. the last ring is the footprint itself
-  rings: Point2[][]
-}
-
-// same shape as RingLayout, one height per point
-export type RingHeights = {
-  center: number
-  rings: number[][]
-}
-
 // each octave twice the frequency of the one before
 const HEIGHT_NOISE_LACUNARITY = 2
-
-// ring k is the footprint scaled by k / ringCount, so point i sits at the same
-// angle on every ring and neighboring rings pair up point for point
-export function buildRingLayout(
-  footprint: Point2[],
-  ringCount: number,
-): RingLayout {
-  const rings: Point2[][] = []
-  for (let ring = 1; ring <= ringCount; ring++) {
-    const scale = ring / ringCount
-    rings.push(
-      footprint.map((point) => ({ x: point.x * scale, y: point.y * scale })),
-    )
-  }
-  // footprints are generated around the origin
-  return { center: { x: 0, y: 0 }, rings }
-}
-
-export function topSurfaceHeights(
-  layout: RingLayout,
-  rng: Rng,
-  params: IslandParams,
-): RingHeights {
-  const heightAt = createHeightField(rng, params)
-  const ringCount = layout.rings.length
-  return {
-    center: heightAt(layout.center, 0),
-    rings: layout.rings.map((ring, index) =>
-      ring.map((point) => heightAt(point, (index + 1) / ringCount)),
-    ),
-  }
-}
 
 export type HeightField = (point: Point2, radialFraction: number) => number
 
@@ -79,8 +35,7 @@ export function createHeightField(rng: Rng, params: IslandParams): HeightField {
 }
 
 // the outline's own points sit on the rim. everything else is measured against
-// the outline's radius in its own direction, which is what the rings' index
-// over the ring count was too
+// the outline's radius in its own direction
 export function pointHeights(
   points: Point2[],
   footprint: Point2[],

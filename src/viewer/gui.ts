@@ -22,7 +22,6 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
   {
     title: 'top surface',
     fields: [
-      ['topRingCount', 'rings'],
       ['plateauHeight', 'plateau height'],
       ['edgeBand', 'edge band'],
       ['heightNoiseFrequency', 'noise frequency'],
