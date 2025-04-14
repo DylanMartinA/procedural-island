@@ -10,6 +10,11 @@ const POINT_SPACING = 0.08
 // how far a point can wander from its grid spot, as a fraction of the spacing
 // each way. under a half, so neighbors can't land on top of each other
 const JITTER = 0.3
+// closest a point can sit to the outline, as a fraction of the spacing. with
+// nothing but the edge circles below, points slipped in right next to outline
+// points and made slivers along the rim down to about 1 degree. at half a
+// spacing the smallest angles there come out about as big as the interior's
+const MIN_OUTLINE_DISTANCE = 0.5
 
 // a jittered grid over the footprint's bounding box, keeping the points that
 // land strictly inside it and clear of the outline. every grid spot draws its
@@ -41,7 +46,9 @@ export function interiorPoints(footprint: Point2[], rng: Rng, spacing: number) {
       }
       const distance = Math.sqrt(point.x * point.x + point.y * point.y)
       if (distance >= footprintRadiusAt(footprint, point)) continue
-      if (crowdsOutline(footprint, point)) continue
+      if (crowdsOutline(footprint, point, MIN_OUTLINE_DISTANCE * spacing)) {
+        continue
+      }
       points.push(point)
     }
   }
@@ -84,10 +91,16 @@ export function topTriangles(
   })
 }
 
-// inside the circle that has an outline edge as its diameter. an edge with
-// nothing in that circle is always in the delaunay triangulation, so points in
-// there are the ones that can push an edge out
-function crowdsOutline(footprint: Point2[], point: Point2) {
+// inside the circle that has an outline edge as its diameter, or closer to an
+// edge than minDistance. an edge with nothing in its circle is always in the
+// delaunay triangulation, so points in there are the ones that can push an
+// edge out. the circles pinch to nothing where two edges meet though, which
+// is where the distance comes in
+function crowdsOutline(
+  footprint: Point2[],
+  point: Point2,
+  minDistance: number,
+) {
   return footprint.some((start, index) => {
     const end = footprint[(index + 1) % footprint.length]
     const toStartX = start.x - point.x
@@ -95,6 +108,20 @@ function crowdsOutline(footprint: Point2[], point: Point2) {
     const toEndX = end.x - point.x
     const toEndY = end.y - point.y
     // the edge's ends are at least a right angle apart seen from the point
-    return toStartX * toEndX + toStartY * toEndY <= 0
+    if (toStartX * toEndX + toStartY * toEndY <= 0) return true
+    // nearest spot on the edge, as a fraction of the way from start to end
+    const edgeX = end.x - start.x
+    const edgeY = end.y - start.y
+    const along = Math.min(
+      Math.max(
+        -(toStartX * edgeX + toStartY * edgeY) /
+          (edgeX * edgeX + edgeY * edgeY),
+        0,
+      ),
+      1,
+    )
+    const offsetX = toStartX + along * edgeX
+    const offsetY = toStartY + along * edgeY
+    return offsetX * offsetX + offsetY * offsetY < minDistance * minDistance
   })
 }

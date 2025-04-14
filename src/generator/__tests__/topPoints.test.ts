@@ -82,6 +82,16 @@ describe('topPoints', () => {
   })
 })
 
+function smallestAngle(a: Point2, b: Point2, c: Point2) {
+  function angleAt(corner: Point2, first: Point2, second: Point2) {
+    const [aX, aY] = [first.x - corner.x, first.y - corner.y]
+    const [bX, bY] = [second.x - corner.x, second.y - corner.y]
+    const cosine = (aX * bX + aY * bY) / Math.hypot(aX, aY) / Math.hypot(bX, bY)
+    return (Math.acos(cosine) * 180) / Math.PI
+  }
+  return Math.min(angleAt(a, b, c), angleAt(b, c, a), angleAt(c, a, b))
+}
+
 describe('topTriangles', () => {
   it('covers the footprint exactly and closes along every outline edge', () => {
     for (const params of [DEFAULT_PARAMS, STRETCHED, SPIKY]) {
@@ -120,6 +130,19 @@ describe('topTriangles', () => {
           outlineArea += (point.x * next.y - next.x * point.y) / 2
         })
         expect(area).toBeCloseTo(outlineArea, 6)
+      }
+    }
+  })
+
+  it('keeps the triangles along the outline from turning into slivers', () => {
+    for (let seed = 0; seed < 30; seed++) {
+      const footprint = generateFootprint(createRng(seed), DEFAULT_PARAMS)
+      const points = topPoints(footprint, createRng(seed), DEFAULT_PARAMS)
+      for (const [a, b, c] of topTriangles(points, footprint)) {
+        if (Math.min(a, b, c) >= footprint.length) continue
+        // the interior's smallest angles bottom out around 10 degrees
+        const angle = smallestAngle(points[a], points[b], points[c])
+        expect(angle, `seed ${seed}`).toBeGreaterThan(8)
       }
     }
   })
