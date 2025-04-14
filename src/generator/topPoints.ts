@@ -3,10 +3,6 @@ import type { IslandParams } from './params'
 import type { Rng } from './random'
 import { insertEdges, triangulate, type Triangle } from './triangulate'
 
-// grid spacing as a fraction of the footprint radius. a fixed 0.5 put about
-// 5000 points on a radius 16 island, 300ms to triangulate. the outline's own
-// points spread out with the radius too, so this keeps the two matched
-const POINT_SPACING = 0.08
 // how far a point can wander from its grid spot, as a fraction of the spacing
 // each way. under a half, so neighbors can't land on top of each other
 const JITTER = 0.3
@@ -59,7 +55,7 @@ export function interiorPoints(footprint: Point2[], rng: Rng, spacing: number) {
 // hangs its rings off those same points, which is what lets the two halves
 // meet without a seam
 export function topPoints(footprint: Point2[], rng: Rng, params: IslandParams) {
-  const spacing = params.footprintRadius * POINT_SPACING
+  const spacing = params.footprintRadius * params.topPointSpacing
   return [...footprint, ...interiorPoints(footprint, rng, spacing)]
 }
 
