@@ -16,7 +16,9 @@ export type IslandParams = {
   footprintLobeSize: number
   footprintPoints: number
 
-  topRingCount: number
+  // grid spacing of the top surface's points, as a fraction of the footprint
+  // radius
+  topPointSpacing: number
   plateauHeight: number
   // outer fraction of the radius that slopes from the plateau down to the rim
   edgeBand: number
@@ -53,15 +55,19 @@ export const DEFAULT_PARAMS: IslandParams = {
   footprintLobeSize: 0.4,
   footprintPoints: 64,
 
-  topRingCount: 16,
+  // a fixed 0.5 world units put about 5000 points on a radius 16 island, 300ms
+  // to triangulate. the outline's own points spread out with the radius too,
+  // so a fraction of it keeps the two matched
+  topPointSpacing: 0.08,
   plateauHeight: 1.2,
-  // at 0.3 only about 5 rings crossed the band, too few for smoothstep to round
-  // anything off, it just moved the crease out a ring
+  // picked back on the ring mesh: at 0.3 only about 5 rings crossed the band,
+  // too few for smoothstep to round anything off
   edgeBand: 0.45,
   heightNoiseFrequency: 0.25,
   heightNoiseAmplitude: 0.5,
-  // at the other defaults the 4th octave's wavelength is only about two ring
-  // spacings, right at the limit of what the rings can resolve
+  // picked on the ring mesh, where the 4th octave's wavelength was about two
+  // ring spacings. it's about one and a half point spacings on the triangulated
+  // top, so that octave is mostly a little roughness now
   heightNoiseOctaves: 4,
   heightNoisePersistence: 0.5,
 
@@ -76,8 +82,9 @@ type ParamRange = { min: number; max: number; integer?: boolean }
 
 // checked by validating a couple thousand random combinations inside them
 export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
-  // a small radius with lots of points and rings makes tiny triangles. at 2,
-  // with the counts maxed out, they're still well clear of validate's cutoff
+  // a small radius with lots of outline points and underside rings makes tiny
+  // triangles. at 2, with the counts maxed out, they're still well clear of
+  // validate's cutoff
   footprintRadius: { min: 2, max: 16 },
   // past 1, more and more of the outline just sits on the min radius floor
   footprintIrregularity: { min: 0, max: 1 },
@@ -91,7 +98,10 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   // 3 is the fewest that still makes an outline
   footprintPoints: { min: 3, max: 128, integer: true },
 
-  topRingCount: { min: 1, max: 32, integer: true },
+  // at 0.04 the most stretched, lobed shapes get close to 3000 points and take
+  // about 85ms to triangulate. at 0.25 the defaults still keep a couple dozen
+  // points inside the outline, enough for a plateau
+  topPointSpacing: { min: 0.04, max: 0.25 },
   plateauHeight: { min: 0, max: 4 },
   // at 0 the rim gets the full plateau height instead of sitting at y = 0
   edgeBand: { min: 0.05, max: 1 },

@@ -1,46 +1,18 @@
 import { createFbm } from './fbm'
-import type { Point2 } from './footprint'
+import { footprintRadiusAt, type Point2 } from './footprint'
 import { createNoise2D } from './noise'
 import type { IslandParams } from './params'
 import type { Rng } from './random'
 
-export type RingLayout = {
-  center: Point2
-  // innermost first. the last ring is the footprint itself
-  rings: Point2[][]
-}
-
-// same shape as RingLayout, one height per point
-export type RingHeights = {
-  center: number
-  rings: number[][]
-}
-
 // each octave twice the frequency of the one before
 const HEIGHT_NOISE_LACUNARITY = 2
 
-// ring k is the footprint scaled by k / ringCount, so point i sits at the same
-// angle on every ring and neighboring rings pair up point for point
-export function buildRingLayout(
-  footprint: Point2[],
-  ringCount: number,
-): RingLayout {
-  const rings: Point2[][] = []
-  for (let ring = 1; ring <= ringCount; ring++) {
-    const scale = ring / ringCount
-    rings.push(
-      footprint.map((point) => ({ x: point.x * scale, y: point.y * scale })),
-    )
-  }
-  // footprints are generated around the origin
-  return { center: { x: 0, y: 0 }, rings }
-}
+export type HeightField = (point: Point2, radialFraction: number) => number
 
-export function topSurfaceHeights(
-  layout: RingLayout,
-  rng: Rng,
-  params: IslandParams,
-): RingHeights {
+// radialFraction runs from 0 at the center to 1 on the outline. makes its
+// noise straight away, so whatever draws from the rng next sees the same state
+// however late the heights get read
+export function createHeightField(rng: Rng, params: IslandParams): HeightField {
   // one noise under every octave, so the rng hands the underside the same state
   // it did with a single octave
   const noise = createFbm(createNoise2D(rng), {
@@ -50,7 +22,8 @@ export function topSurfaceHeights(
   })
 
   // the noise is scaled by the falloff too, so the rim stays pinned at 0
-  function heightAt(point: Point2, falloff: number) {
+  return function heightAt(point: Point2, radialFraction: number) {
+    const falloff = edgeFalloff(radialFraction, params.edgeBand)
     const bumps = noise(
       point.x * params.heightNoiseFrequency,
       point.y * params.heightNoiseFrequency,
@@ -59,16 +32,20 @@ export function topSurfaceHeights(
       falloff * (params.plateauHeight + params.heightNoiseAmplitude * bumps)
     )
   }
+}
 
-  const ringCount = layout.rings.length
-  return {
-    center: heightAt(layout.center, edgeFalloff(0, params.edgeBand)),
-    rings: layout.rings.map((ring, index) => {
-      const radialFraction = (index + 1) / ringCount
-      const falloff = edgeFalloff(radialFraction, params.edgeBand)
-      return ring.map((point) => heightAt(point, falloff))
-    }),
-  }
+// the outline's own points sit on the rim. everything else is measured against
+// the outline's radius in its own direction
+export function pointHeights(
+  points: Point2[],
+  footprint: Point2[],
+  heightAt: HeightField,
+) {
+  return points.map((point, index) => {
+    if (index < footprint.length) return heightAt(point, 1)
+    const distance = Math.sqrt(point.x * point.x + point.y * point.y)
+    return heightAt(point, distance / footprintRadiusAt(footprint, point))
+  })
 }
 
 // 1 across the plateau, easing down to exactly 0 at the rim. smoothstep so the

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  footprintRadiusAt,
   generateFootprint,
   MIN_RADIUS_FRACTION,
   type Point2,
@@ -243,5 +244,31 @@ describe('footprint shapes', () => {
         }
       }
     })
+  })
+})
+
+describe('footprintRadiusAt', () => {
+  it('reaches the outline in any direction', () => {
+    const pick = createRng(7)
+    for (let seed = 0; seed < 20; seed++) {
+      const outline = shapeFor(seed, randomShape(pick))
+      outline.forEach((point, index) => {
+        const next = outline[(index + 1) % outline.length]
+        const middle = { x: (point.x + next.x) / 2, y: (point.y + next.y) / 2 }
+        // on the outline itself, and halfway along one of its edges
+        for (const onOutline of [point, middle]) {
+          expect(footprintRadiusAt(outline, onOutline)).toBeCloseTo(
+            radiusOf(onOutline),
+            9,
+          )
+          // and the same from anywhere further in along the ray
+          const inward = { x: onOutline.x * 0.3, y: onOutline.y * 0.3 }
+          expect(footprintRadiusAt(outline, inward)).toBeCloseTo(
+            radiusOf(onOutline),
+            9,
+          )
+        }
+      })
+    }
   })
 })

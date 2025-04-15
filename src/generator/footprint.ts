@@ -60,6 +60,29 @@ export function generateFootprint(rng: Rng, params: IslandParams) {
   return outline
 }
 
+// distance from the center to the outline, along the ray out through point.
+// the outline is one radius per angle, so exactly one of its edges crosses
+// that ray. point can't be the center itself, which has no direction
+export function footprintRadiusAt(footprint: Point2[], point: Point2) {
+  const count = footprint.length
+  const edge = footprint.findIndex(
+    (start, index) =>
+      cross(start, point) >= 0 &&
+      cross(point, footprint[(index + 1) % count]) > 0,
+  )
+  const start = footprint[edge]
+  const end = footprint[(edge + 1) % count]
+  // distance * direction = start + s * (end - start), crossed with the edge
+  // to get rid of s
+  const along = { x: end.x - start.x, y: end.y - start.y }
+  const length = Math.sqrt(point.x * point.x + point.y * point.y)
+  return (cross(start, end) * length) / cross(point, along)
+}
+
+function cross(a: Point2, b: Point2) {
+  return a.x * b.y - a.y * b.x
+}
+
 // always the same draws whatever the chance, so dragging the chance slider
 // doesn't reshuffle the noise drawn after the footprint
 function placeLobes(rng: Rng, chance: number) {
