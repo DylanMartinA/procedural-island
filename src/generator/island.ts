@@ -1,3 +1,4 @@
+import { vertexColors } from './colors'
 import { generateFootprint } from './footprint'
 import { buildIslandMesh, computeVertexNormals, type MeshArrays } from './mesh'
 import { clampParams, DEFAULT_PARAMS, type IslandParams } from './params'
@@ -6,10 +7,15 @@ import { topPoints, topTriangles } from './topPoints'
 import { createHeightField, pointHeights } from './topSurface'
 import { buildUnderside } from './underside'
 
+export type IslandMesh = MeshArrays & {
+  // srgb from 0 to 1, three per vertex. see palette.ts
+  colors: Float32Array
+}
+
 export function generateIsland(
   seed: number,
   params: IslandParams = DEFAULT_PARAMS,
-): MeshArrays {
+): IslandMesh {
   const settings = clampParams(params)
   // one rng shared down the steps, so their order is part of the output
   const rng = createRng(seed)
@@ -26,5 +32,6 @@ export function generateIsland(
     underside,
   )
   const normals = computeVertexNormals(positions, indices)
-  return { positions, normals, indices }
+  const colors = vertexColors(positions, points.length)
+  return { positions, normals, indices, colors }
 }

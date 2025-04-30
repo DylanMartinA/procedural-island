@@ -8,6 +8,7 @@ describe('generateIsland', () => {
     expect(second.positions).toEqual(first.positions)
     expect(second.normals).toEqual(first.normals)
     expect(second.indices).toEqual(first.indices)
+    expect(second.colors).toEqual(first.colors)
   })
 
   it('gives different islands for different seeds', () => {
