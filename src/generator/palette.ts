@@ -15,5 +15,15 @@ export const PALETTE = {
   // steep ground on the top, a bit lighter than the underside so the rim
   // still reads against it
   dirt: rgb(170, 128, 86),
-  earth: rgb(146, 108, 78),
+  // underside bands from the rim down, each an equal share of the depth.
+  // light and dark alternate so neighboring bands stay apart, and it greys
+  // out toward the tip
+  strata: [
+    rgb(124, 90, 66),
+    rgb(174, 122, 82),
+    rgb(196, 158, 112),
+    rgb(150, 112, 86),
+    rgb(176, 150, 122),
+    rgb(118, 104, 96),
+  ],
 }

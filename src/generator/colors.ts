@@ -15,16 +15,19 @@ export function vertexColors(
   topVertexCount: number,
 ) {
   let peak = 0
-  for (let vertex = 0; vertex < topVertexCount; vertex++) {
-    peak = Math.max(peak, positions[vertex * 3 + 1])
+  let deepest = 0
+  for (let vertex = 0; vertex < positions.length / 3; vertex++) {
+    const height = positions[vertex * 3 + 1]
+    if (vertex < topVertexCount) peak = Math.max(peak, height)
+    else deepest = Math.min(deepest, height)
   }
   const colors = new Float32Array(positions.length)
   for (let vertex = 0; vertex < positions.length / 3; vertex++) {
+    const height = positions[vertex * 3 + 1]
     if (vertex >= topVertexCount) {
-      colors.set(PALETTE.earth, vertex * 3)
+      colors.set(strataColor(height / deepest), vertex * 3)
       continue
     }
-    const height = positions[vertex * 3 + 1]
     // at plateau height 0 the whole top is flat at 0 and there's no range
     const heightFraction = peak > 0 ? height / peak : 0
     const grass = mix(PALETTE.grassLow, PALETTE.grassHigh, heightFraction)
@@ -36,6 +39,14 @@ export function vertexColors(
     colors.set(mix(grass, PALETTE.dirt, steepness), vertex * 3)
   }
   return colors
+}
+
+// depthFraction runs from 0 at the rim to 1 at the deepest point. the deepest
+// point itself would land one past the last band
+function strataColor(depthFraction: number) {
+  const bandCount = PALETTE.strata.length
+  const band = Math.min(Math.floor(depthFraction * bandCount), bandCount - 1)
+  return PALETTE.strata[band]
 }
 
 function mix(from: Rgb, to: Rgb, amount: number): Rgb {

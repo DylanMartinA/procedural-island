@@ -39,8 +39,6 @@ describe('vertexColors', () => {
       colorAt(colors, 1),
       halfway(PALETTE.grassLow, PALETTE.grassHigh),
     )
-    expectColor(colorAt(colors, 3), PALETTE.earth)
-    expectColor(colorAt(colors, 4), PALETTE.earth)
   })
 
   it('turns steep ground on the top to dirt', () => {
@@ -58,6 +56,22 @@ describe('vertexColors', () => {
     expectColor(colorAt(colors, 1), PALETTE.grassLow)
     expectColor(colorAt(colors, 2), halfway(PALETTE.grassLow, PALETTE.dirt))
     expectColor(colorAt(colors, 3), PALETTE.dirt)
+  })
+
+  it('bands the underside by depth, the deepest point in the last band', () => {
+    const bandCount = PALETTE.strata.length
+    // one top vertex, then one underside vertex in the middle of each band,
+    // then the deepest point at depth 1
+    const positions = new Float32Array((bandCount + 2) * 3)
+    for (let band = 0; band < bandCount; band++) {
+      positions[(band + 1) * 3 + 1] = -(band + 0.5) / bandCount
+    }
+    positions[(bandCount + 1) * 3 + 1] = -1
+    const colors = vertexColors(positions, upNormals(bandCount + 2), 1)
+    for (let band = 0; band < bandCount; band++) {
+      expectColor(colorAt(colors, band + 1), PALETTE.strata[band])
+    }
+    expectColor(colorAt(colors, bandCount + 1), PALETTE.strata[bandCount - 1])
   })
 
   it('gives a flat top low grass instead of dividing by zero', () => {
