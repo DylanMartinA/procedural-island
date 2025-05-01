@@ -14,26 +14,55 @@ function expectColor(actual: number[], expected: Rgb) {
   })
 }
 
+function upNormals(vertexCount: number) {
+  const normals = new Float32Array(vertexCount * 3)
+  for (let vertex = 0; vertex < vertexCount; vertex++) {
+    normals[vertex * 3 + 1] = 1
+  }
+  return normals
+}
+
+function halfway(from: Rgb, to: Rgb) {
+  return from.map((channel, index) => (channel + to[index]) / 2) as Rgb
+}
+
 describe('vertexColors', () => {
-  it('blends the top from low to high grass over its height range', () => {
+  it('blends flat ground from low to high grass over its height range', () => {
     // three top vertices at heights 0, 1 and 2, then two underside ones
     const positions = new Float32Array([
       0, 0, 0, 1, 1, 0, 2, 2, 0, 0, -3, 0, 1, -4, 0,
     ])
-    const colors = vertexColors(positions, 3)
+    const colors = vertexColors(positions, upNormals(5), 3)
     expectColor(colorAt(colors, 0), PALETTE.grassLow)
     expectColor(colorAt(colors, 2), PALETTE.grassHigh)
-    const halfway = PALETTE.grassLow.map(
-      (channel, index) => (channel + PALETTE.grassHigh[index]) / 2,
-    ) as Rgb
-    expectColor(colorAt(colors, 1), halfway)
+    expectColor(
+      colorAt(colors, 1),
+      halfway(PALETTE.grassLow, PALETTE.grassHigh),
+    )
     expectColor(colorAt(colors, 3), PALETTE.earth)
     expectColor(colorAt(colors, 4), PALETTE.earth)
   })
 
+  it('turns steep ground on the top to dirt', () => {
+    const positions = new Float32Array([0, 0, 0, 1, 0, 0, 2, 0, 0, 3, 0, 0])
+    const normals = upNormals(4)
+    // about 30, 44 and 60 degrees. the middle one's cosine sits right
+    // between the two limits, where smoothstep gives half
+    const slopes = [0.87, 0.725, 0.5]
+    slopes.forEach((normalY, index) => {
+      const vertex = index + 1
+      normals[vertex * 3] = Math.sqrt(1 - normalY * normalY)
+      normals[vertex * 3 + 1] = normalY
+    })
+    const colors = vertexColors(positions, normals, 4)
+    expectColor(colorAt(colors, 1), PALETTE.grassLow)
+    expectColor(colorAt(colors, 2), halfway(PALETTE.grassLow, PALETTE.dirt))
+    expectColor(colorAt(colors, 3), PALETTE.dirt)
+  })
+
   it('gives a flat top low grass instead of dividing by zero', () => {
     const positions = new Float32Array([0, 0, 0, 1, 0, 0, 0, -2, 0])
-    const colors = vertexColors(positions, 2)
+    const colors = vertexColors(positions, upNormals(3), 2)
     expectColor(colorAt(colors, 0), PALETTE.grassLow)
     expectColor(colorAt(colors, 1), PALETTE.grassLow)
   })

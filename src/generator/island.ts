@@ -32,6 +32,6 @@ export function generateIsland(
     underside,
   )
   const normals = computeVertexNormals(positions, indices)
-  const colors = vertexColors(positions, points.length)
+  const colors = vertexColors(positions, normals, points.length)
   return { positions, normals, indices, colors }
 }
