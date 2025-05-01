@@ -3,14 +3,44 @@ import { createNoise2D } from './noise'
 import type { IslandParams } from './params'
 import type { Rng } from './random'
 
+// islands at least this wide on average close the underside with several tips
+// instead of one
+const MULTI_TIP_RADIUS = 8
+const MULTI_TIP_COUNT = 3
+// with several tips, the rings follow the same taper but only fill this much
+// of the depth, and the tips hang the rest of the way. rings filling all of
+// it left the last one so small and so close to full depth that the tips
+// merged back into one point
+const SPLIT_DEPTH = 0.7
+// how far out a tip sits, as a share of the furthest it could go before part
+// of its fan would fold back over itself
+const TIP_SPREAD = 0.6
+// share of the drop from the last ring to full depth that noise can take off
+// a tip, so they don't all hang to the same line
+const TIP_SHORTENING = 0.4
+// where the hub sits between the last ring and full depth. above even the
+// shortest tip, so each one still comes to a point of its own
+const HUB_DROP = 0.3
+
+export type Tip = {
+  point: Point2
+  depth: number
+  // the last ring point its sector starts at. a sector runs on to the next
+  // tip's first point, so neighboring sectors share their end points
+  firstPoint: number
+}
+
 export type Underside = {
   // top to bottom, each one the footprint scaled in toward the center
   rings: Point2[][]
   // how far below the rim each ring sits
   depths: number[]
-  // the point the rings close down to, straight below the center
-  tip: Point2
-  tipDepth: number
+  // in order around the last ring. a single tip sits straight below the
+  // center and its sector is the whole ring
+  tips: Tip[]
+  // with several tips, the depth of the point straight below the center that
+  // closes the gaps between their sectors
+  hubDepth?: number
 }
 
 export function buildUnderside(
@@ -20,18 +50,28 @@ export function buildUnderside(
 ): Underside {
   const ringCount = params.undersideRingCount
   const noise = createNoise2D(rng)
+  const radius = averageRadius(footprint)
   // full depth below the rim, where the taper closes in on the center
-  const depth = params.undersideDepthRatio * averageRadius(footprint)
+  const depth = params.undersideDepthRatio * radius
+  // every sector needs a point between its ends to aim its tip at
+  const tipCount =
+    radius >= MULTI_TIP_RADIUS
+      ? Math.min(MULTI_TIP_COUNT, Math.floor(footprint.length / 2))
+      : 1
+  const ringSpan = tipCount > 1 ? SPLIT_DEPTH : 1
   const rings: Point2[][] = []
   const depths: number[] = []
   for (let ring = 1; ring <= ringCount; ring++) {
-    // the scale hits 0 at full depth, so the last ring stops a step short of it
-    const depthFraction = ring / (ringCount + 1)
+    // with one tip the scale hits 0 at full depth, so the last ring stops a
+    // step short of it
+    const depthFraction = (ring / (ringCount + 1)) * ringSpan
     const scale = taperScale(depthFraction)
     // past the first and last rings taperScale gives 1 and 0, the rim and the
     // center, so the end rings get the right gaps too
-    const gapAbove = taperScale((ring - 1) / (ringCount + 1)) - scale
-    const gapBelow = scale - taperScale((ring + 1) / (ringCount + 1))
+    const gapAbove =
+      taperScale(((ring - 1) / (ringCount + 1)) * ringSpan) - scale
+    const gapBelow =
+      scale - taperScale(((ring + 1) / (ringCount + 1)) * ringSpan)
     const wobble = params.undersideNoiseShare * Math.min(gapAbove, gapBelow)
     rings.push(
       footprint.map((point) => {
@@ -45,15 +85,89 @@ export function buildUnderside(
     )
     depths.push(depthFraction * depth)
   }
-  return { rings, depths, tip: { x: 0, y: 0 }, tipDepth: depth }
+
+  if (tipCount === 1) {
+    return {
+      rings,
+      depths,
+      tips: [{ point: { x: 0, y: 0 }, depth, firstPoint: 0 }],
+    }
+  }
+  const lastDepth = depths[ringCount - 1]
+  const drop = depth - lastDepth
+  const tips = placeTips(rings[ringCount - 1], tipCount).map((tip) => {
+    const bumps = noise(
+      tip.point.x * params.undersideNoiseFrequency,
+      tip.point.y * params.undersideNoiseFrequency,
+    )
+    const shortening = (TIP_SHORTENING * drop * (bumps + 1)) / 2
+    return { ...tip, depth: depth - shortening }
+  })
+  return {
+    rings,
+    depths,
+    tips,
+    hubDepth: lastDepth + HUB_DROP * drop,
+  }
+}
+
+// sectors of as near equal a share of the last ring as the point count allows,
+// the first one centered on the point reaching furthest out, so a long or
+// lobed island hangs its tips under its long ends
+function placeTips(lastRing: Point2[], tipCount: number) {
+  const pointCount = lastRing.length
+  let furthest = 0
+  lastRing.forEach((point, index) => {
+    if (length(point) > length(lastRing[furthest])) furthest = index
+  })
+  const boundaries: number[] = []
+  for (let tip = 0; tip <= tipCount; tip++) {
+    boundaries.push(Math.round((tip * pointCount) / tipCount))
+  }
+  const offset = furthest - Math.floor(boundaries[1] / 2)
+  const tips: Omit<Tip, 'depth'>[] = []
+  for (let tip = 0; tip < tipCount; tip++) {
+    const firstPoint = wrap(boundaries[tip] + offset, pointCount)
+    const sectorSize = boundaries[tip + 1] - boundaries[tip]
+    const point = tipPoint(lastRing, firstPoint, sectorSize)
+    tips.push({ point, firstPoint })
+  }
+  return tips
+}
+
+// on the way out to the sector's middle point, which keeps it strictly between
+// the sector's ends seen from the center. the hub's triangles need that. the
+// fan's triangles each need the tip on the inner side of their ring edge's
+// line, and the center is on the inner side of every one, since the ring is
+// one radius per angle. staying a share of the way to the nearest of those
+// lines keeps it there
+function tipPoint(lastRing: Point2[], firstPoint: number, sectorSize: number) {
+  const pointCount = lastRing.length
+  let reach = Infinity
+  for (let step = 0; step < sectorSize; step++) {
+    const start = lastRing[(firstPoint + step) % pointCount]
+    const end = lastRing[(firstPoint + step + 1) % pointCount]
+    const edge = { x: end.x - start.x, y: end.y - start.y }
+    reach = Math.min(reach, (start.x * end.y - start.y * end.x) / length(edge))
+  }
+  const middle =
+    lastRing[(firstPoint + Math.floor(sectorSize / 2)) % pointCount]
+  const scale = (TIP_SPREAD * reach) / length(middle)
+  return { x: middle.x * scale, y: middle.y * scale }
 }
 
 function averageRadius(footprint: Point2[]) {
   let total = 0
-  for (const point of footprint) {
-    total += Math.sqrt(point.x * point.x + point.y * point.y)
-  }
+  for (const point of footprint) total += length(point)
   return total / footprint.length
+}
+
+function length(point: Point2) {
+  return Math.sqrt(point.x * point.x + point.y * point.y)
+}
+
+function wrap(index: number, count: number) {
+  return ((index % count) + count) % count
 }
 
 // 1 at the rim down to 0 at full depth. squared so the sides stay steep under

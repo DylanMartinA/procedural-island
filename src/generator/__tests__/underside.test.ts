@@ -1,22 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import { generateFootprint } from '../footprint'
+import { generateIsland } from '../island'
 import { buildIslandMesh } from '../mesh'
 import { DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
 import { topPoints, topTriangles } from '../topPoints'
 import { createHeightField, pointHeights } from '../topSurface'
 import { buildUnderside } from '../underside'
+import { validateMesh } from '../validate'
 
 const SEEDS = [1, 2, 3, 42, 1000]
 const POINT_COUNT = DEFAULT_PARAMS.footprintPoints
+// wide enough for several tips
+const LARGE_PARAMS = { ...DEFAULT_PARAMS, footprintRadius: 12 }
 
 // the same steps in the same order as generateIsland
-function buildIsland(seed: number) {
+function buildIsland(seed: number, params = DEFAULT_PARAMS) {
   const rng = createRng(seed)
-  const footprint = generateFootprint(rng, DEFAULT_PARAMS)
-  const heightAt = createHeightField(rng, DEFAULT_PARAMS)
-  const underside = buildUnderside(footprint, rng, DEFAULT_PARAMS)
-  const points = topPoints(footprint, rng, DEFAULT_PARAMS)
+  const footprint = generateFootprint(rng, params)
+  const heightAt = createHeightField(rng, params)
+  const underside = buildUnderside(footprint, rng, params)
+  const points = topPoints(footprint, rng, params)
   const triangles = topTriangles(points, footprint)
   const heights = pointHeights(points, footprint, heightAt)
   const mesh = buildIslandMesh({ points, heights, triangles }, underside)
@@ -30,13 +34,45 @@ function distanceFromAxis(point: { x: number; y: number }) {
 }
 
 describe('underside', () => {
-  it('puts the tip below every other vertex', () => {
+  it('closes small islands with one tip straight below the center', () => {
     for (const seed of SEEDS) {
-      const { positions } = buildIsland(seed).mesh
+      const { mesh, underside } = buildIsland(seed)
+      expect(underside.tips).toEqual([
+        { point: { x: 0, y: 0 }, depth: expect.any(Number), firstPoint: 0 },
+      ])
+      expect(underside.hubDepth).toBeUndefined()
+      const { positions } = mesh
       const tip = positions.length / 3 - 1
       for (let vertex = 0; vertex < tip; vertex++) {
         expect(positions[tip * 3 + 1]).toBeLessThan(positions[vertex * 3 + 1])
       }
+    }
+  })
+
+  it('closes large islands with several tips around a hub above them', () => {
+    for (const seed of SEEDS) {
+      const { underside } = buildIsland(seed, LARGE_PARAMS)
+      const { tips, depths, hubDepth } = underside
+      expect(tips.length).toBeGreaterThan(1)
+      expect(hubDepth).toBeGreaterThan(depths[depths.length - 1])
+      for (const tip of tips) expect(tip.depth).toBeGreaterThan(hubDepth!)
+      // in order around the last ring once, a sector of at least two edges
+      // each
+      const sectorSizes = tips.map((tip, index) => {
+        const next = tips[(index + 1) % tips.length]
+        return (next.firstPoint - tip.firstPoint + POINT_COUNT) % POINT_COUNT
+      })
+      for (const size of sectorSizes) expect(size).toBeGreaterThanOrEqual(2)
+      expect(sectorSizes.reduce((total, size) => total + size)).toBe(
+        POINT_COUNT,
+      )
+    }
+  })
+
+  it('keeps large islands closed and facing out', () => {
+    for (let seed = 0; seed < 50; seed++) {
+      const island = generateIsland(seed, LARGE_PARAMS)
+      expect(validateMesh(island), `seed ${seed}`).toEqual([])
     }
   })
 
@@ -50,7 +86,7 @@ describe('underside', () => {
           expect(distanceFromAxis(point)).toBeLessThan(distanceFromAxis(above))
         })
       }
-      const depths = [0, ...underside.depths, underside.tipDepth]
+      const depths = [0, ...underside.depths]
       for (let level = 1; level < depths.length; level++) {
         expect(depths[level]).toBeGreaterThan(depths[level - 1])
       }
@@ -77,8 +113,11 @@ describe('underside', () => {
   })
 
   it('faces every underside triangle away from the axis or down', () => {
-    for (const seed of SEEDS) {
-      const { mesh, topIndexCount } = buildIsland(seed)
+    const islands = SEEDS.flatMap((seed) => [
+      buildIsland(seed),
+      buildIsland(seed, LARGE_PARAMS),
+    ])
+    for (const { mesh, topIndexCount } of islands) {
       const { positions, indices } = mesh
       const undersideIndices = indices.slice(topIndexCount)
       for (let start = 0; start < undersideIndices.length; start += 3) {
