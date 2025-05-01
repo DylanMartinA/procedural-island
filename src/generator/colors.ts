@@ -1,31 +1,46 @@
 import { PALETTE, type Rgb } from './palette'
 
-// slope cosines, read off the normal's y. grass starts giving way to dirt at
-// about 32 degrees and is gone by about 53. at the defaults that leaves the
-// plateau green and browns the steepest parts of the edge band, and the rim
-// itself, whose normals lean out with the cliff faces below it
+// slope cosines, read off the face normal's y. grass starts giving way to dirt
+// at about 32 degrees and is gone by about 53
 const GRASS_STEEPEST = 0.85
 const DIRT_FLATTEST = 0.6
 
-// three floats per vertex. the top's vertices come first in positions, the
-// rest are the underside
-export function vertexColors(
+// three floats per triangle, in index order. a color per vertex blended across
+// every face sharing it, so the strata bands and the dirt smeared out over
+// whole ring gaps. one per face keeps the edges sharp. the top's triangles come
+// first in indices, the rest are the underside
+export function faceColors(
   positions: Float32Array,
-  normals: Float32Array,
-  topVertexCount: number,
+  indices: Uint32Array,
+  topTriangleCount: number,
 ) {
+  const triangleCount = indices.length / 3
+  const heights = new Float64Array(triangleCount)
   let peak = 0
   let deepest = 0
-  for (let vertex = 0; vertex < positions.length / 3; vertex++) {
-    const height = positions[vertex * 3 + 1]
-    if (vertex < topVertexCount) peak = Math.max(peak, height)
-    else deepest = Math.min(deepest, height)
+  for (let triangle = 0; triangle < triangleCount; triangle++) {
+    const [a, b, c] = indices.subarray(triangle * 3, triangle * 3 + 3)
+    const cornerHeights = [a, b, c].map((vertex) => positions[vertex * 3 + 1])
+    if (triangle < topTriangleCount) {
+      const height =
+        (cornerHeights[0] + cornerHeights[1] + cornerHeights[2]) / 3
+      heights[triangle] = height
+      peak = Math.max(peak, height)
+      continue
+    }
+    // the middle of the face's span rather than its centroid. the two halves of
+    // a quad between rings have their centroids at different depths, and a band
+    // edge falling between them made a row of teeth
+    const height = (Math.min(...cornerHeights) + Math.max(...cornerHeights)) / 2
+    heights[triangle] = height
+    deepest = Math.min(deepest, height)
   }
-  const colors = new Float32Array(positions.length)
-  for (let vertex = 0; vertex < positions.length / 3; vertex++) {
-    const height = positions[vertex * 3 + 1]
-    if (vertex >= topVertexCount) {
-      colors.set(strataColor(height / deepest), vertex * 3)
+
+  const colors = new Float32Array(triangleCount * 3)
+  for (let triangle = 0; triangle < triangleCount; triangle++) {
+    const height = heights[triangle]
+    if (triangle >= topTriangleCount) {
+      colors.set(strataColor(height / deepest), triangle * 3)
       continue
     }
     // at plateau height 0 the whole top is flat at 0 and there's no range
@@ -34,15 +49,38 @@ export function vertexColors(
     const steepness = smoothstep(
       GRASS_STEEPEST,
       DIRT_FLATTEST,
-      normals[vertex * 3 + 1],
+      faceNormalY(positions, indices, triangle),
     )
-    colors.set(mix(grass, PALETTE.dirt, steepness), vertex * 3)
+    colors.set(mix(grass, PALETTE.dirt, steepness), triangle * 3)
   }
   return colors
 }
 
-// depthFraction runs from 0 at the rim to 1 at the deepest point. the deepest
-// point itself would land one past the last band
+function faceNormalY(
+  positions: Float32Array,
+  indices: Uint32Array,
+  triangle: number,
+) {
+  const a = indices[triangle * 3] * 3
+  const b = indices[triangle * 3 + 1] * 3
+  const c = indices[triangle * 3 + 2] * 3
+  const abX = positions[b] - positions[a]
+  const abY = positions[b + 1] - positions[a + 1]
+  const abZ = positions[b + 2] - positions[a + 2]
+  const acX = positions[c] - positions[a]
+  const acY = positions[c + 1] - positions[a + 1]
+  const acZ = positions[c + 2] - positions[a + 2]
+  const normalX = abY * acZ - abZ * acY
+  const normalY = abZ * acX - abX * acZ
+  const normalZ = abX * acY - abY * acX
+  const length = Math.sqrt(
+    normalX * normalX + normalY * normalY + normalZ * normalZ,
+  )
+  return normalY / length
+}
+
+// depthFraction runs from 0 at the rim to 1 at the deepest face. that face
+// itself would land one past the last band
 function strataColor(depthFraction: number) {
   const bandCount = PALETTE.strata.length
   const band = Math.min(Math.floor(depthFraction * bandCount), bandCount - 1)

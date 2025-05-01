@@ -1,4 +1,4 @@
-import { vertexColors } from './colors'
+import { faceColors } from './colors'
 import { generateFootprint } from './footprint'
 import { buildIslandMesh, computeVertexNormals, type MeshArrays } from './mesh'
 import { clampParams, DEFAULT_PARAMS, type IslandParams } from './params'
@@ -8,8 +8,8 @@ import { createHeightField, pointHeights } from './topSurface'
 import { buildUnderside } from './underside'
 
 export type IslandMesh = MeshArrays & {
-  // srgb from 0 to 1, three per vertex. see palette.ts
-  colors: Float32Array
+  // srgb from 0 to 1, three per triangle in index order. see palette.ts
+  faceColors: Float32Array
 }
 
 export function generateIsland(
@@ -32,6 +32,10 @@ export function generateIsland(
     underside,
   )
   const normals = computeVertexNormals(positions, indices)
-  const colors = vertexColors(positions, normals, points.length)
-  return { positions, normals, indices, colors }
+  return {
+    positions,
+    normals,
+    indices,
+    faceColors: faceColors(positions, indices, triangles.length),
+  }
 }

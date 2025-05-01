@@ -32,25 +32,36 @@ export function regenerateIsland(
 
 function createIslandGeometry(seed: number, params: IslandParams) {
   const island = generateIsland(seed, params)
-  const geometry = new BufferGeometry()
-  geometry.setAttribute('position', new BufferAttribute(island.positions, 3))
-  geometry.setAttribute('normal', new BufferAttribute(island.normals, 3))
+  const indexed = new BufferGeometry()
+  indexed.setAttribute('position', new BufferAttribute(island.positions, 3))
+  indexed.setAttribute('normal', new BufferAttribute(island.normals, 3))
+  indexed.setIndex(new BufferAttribute(island.indices, 1))
+  // every face gets its own three corners, so a face's color stops at its
+  // edges instead of blending into the neighbors it shares vertices with
+  const geometry = indexed.toNonIndexed()
   geometry.setAttribute(
     'color',
-    new BufferAttribute(linearColors(island.colors), 3),
+    new BufferAttribute(cornerColors(island.faceColors), 3),
   )
-  geometry.setIndex(new BufferAttribute(island.indices, 1))
   return geometry
 }
 
-// three reads vertex colors as linear, and the generator's are srgb. passing
-// them straight through washes everything out
-function linearColors(srgb: Float32Array) {
+// each face's color on all three of its corners. three reads vertex colors as
+// linear and the generator's are srgb, so they get converted on the way
+function cornerColors(faceColors: Float32Array) {
   const color = new Color()
-  const linear = new Float32Array(srgb.length)
-  for (let start = 0; start < srgb.length; start += 3) {
-    color.setRGB(srgb[start], srgb[start + 1], srgb[start + 2], SRGBColorSpace)
-    color.toArray(linear, start)
+  const corners = new Float32Array(faceColors.length * 3)
+  for (let face = 0; face < faceColors.length / 3; face++) {
+    const start = face * 3
+    color.setRGB(
+      faceColors[start],
+      faceColors[start + 1],
+      faceColors[start + 2],
+      SRGBColorSpace,
+    )
+    for (let corner = 0; corner < 3; corner++) {
+      color.toArray(corners, (start + corner) * 3)
+    }
   }
-  return linear
+  return corners
 }
