@@ -13,6 +13,15 @@ const SEEDS = [1, 2, 3, 42, 1000]
 const POINT_COUNT = DEFAULT_PARAMS.footprintPoints
 // wide enough for several tips
 const LARGE_PARAMS = { ...DEFAULT_PARAMS, footprintRadius: 12 }
+// notched enough that some sectors have little room for a tip, though most
+// islands still keep several
+const JAGGED_PARAMS = {
+  ...DEFAULT_PARAMS,
+  footprintRadius: 14,
+  footprintIrregularity: 0.5,
+  footprintWarp: 0.8,
+  footprintNoiseFrequency: 0.9,
+}
 
 // the same steps in the same order as generateIsland
 function buildIsland(seed: number, params = DEFAULT_PARAMS) {
@@ -83,6 +92,54 @@ describe('underside', () => {
         expect(counts[index]).toBeGreaterThanOrEqual(counts[index - 1])
       }
       expect(counts[counts.length - 1]).toBeGreaterThanOrEqual(4)
+    }
+  })
+
+  it('gives every tip room from the hub and from its neighbors', () => {
+    let severalTips = 0
+    for (let seed = 0; seed < 50; seed++) {
+      const { underside } = buildIsland(seed, JAGGED_PARAMS)
+      const { tips, rings } = underside
+      if (tips.length === 1) continue
+      severalTips++
+      const lastRing = rings[rings.length - 1]
+      const ringRadius =
+        lastRing.reduce((total, point) => total + distanceFromAxis(point), 0) /
+        lastRing.length
+      tips.forEach((tip, index) => {
+        const next = tips[(index + 1) % tips.length].point
+        const gap = { x: next.x - tip.point.x, y: next.y - tip.point.y }
+        // the hub is straight below the center
+        expect(distanceFromAxis(tip.point)).toBeGreaterThan(0.15 * ringRadius)
+        expect(distanceFromAxis(gap)).toBeGreaterThan(0.15 * ringRadius)
+      })
+    }
+    expect(severalTips).toBeGreaterThan(25)
+  })
+
+  it('faces every triangle under the last ring straight down', () => {
+    // then the tips and the hub make one sheet hanging off the last ring, which
+    // can't pass through itself. validation can't see that
+    const islands = SEEDS.flatMap((seed) => [
+      buildIsland(seed),
+      buildIsland(seed, LARGE_PARAMS),
+      buildIsland(seed, JAGGED_PARAMS),
+    ])
+    for (const { mesh, underside } of islands) {
+      const { positions, indices } = mesh
+      const lastHeight = Math.fround(
+        -underside.depths[underside.depths.length - 1],
+      )
+      for (let start = 0; start < indices.length; start += 3) {
+        const [a, b, c] = [0, 1, 2].map((corner) => {
+          const vertex = indices[start + corner] * 3
+          return positions.slice(vertex, vertex + 3)
+        })
+        if (![a, b, c].every((corner) => corner[1] <= lastHeight)) continue
+        const ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+        const ac = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]
+        expect(ab[2] * ac[0] - ab[0] * ac[2]).toBeLessThan(0)
+      }
     }
   })
 

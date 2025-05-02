@@ -14,6 +14,11 @@ const SPLIT_DEPTH = 0.7
 // how far out a tip sits, as a share of the furthest it could go before part
 // of its fan would fold back over itself
 const TIP_SPREAD = 0.6
+// closest a tip can come to the hub or to the next tip, as a share of the last
+// ring's average radius. on jagged rings some sectors have hardly any room
+// and their tips clumped up around the hub. at the defaults this almost never
+// costs a tip
+const TIP_ROOM = 0.15
 // share of the drop from the last ring to full depth that noise can take off
 // a tip, so they don't all hang to the same line
 const TIP_SHORTENING = 0.4
@@ -101,29 +106,41 @@ export function buildUnderside(
     depths.push(levelDepths[ring] * depth)
   }
 
-  if (tipCount === 1) {
-    return {
-      rings,
-      depths,
-      tips: [{ point: { x: 0, y: 0 }, depth, firstPoint: 0 }],
-    }
+  // one fewer each time they don't fit. the rings were already laid out for
+  // several though, so an island that ends up with one still has its tip
+  // hanging from the higher, wider last ring
+  const lastRing = rings[ringCount - 1]
+  const room = TIP_ROOM * averageRadius(lastRing)
+  for (let count = tipCount; count > 1; count--) {
+    const placed = placeTips(lastRing, count)
+    if (crowded(placed, room)) continue
+    const lastDepth = depths[ringCount - 1]
+    const drop = depth - lastDepth
+    const tips = placed.map((tip) => {
+      const bumps = noise(
+        tip.point.x * params.undersideNoiseFrequency,
+        tip.point.y * params.undersideNoiseFrequency,
+      )
+      const shortening = (TIP_SHORTENING * drop * (bumps + 1)) / 2
+      return { ...tip, depth: depth - shortening }
+    })
+    return { rings, depths, tips, hubDepth: lastDepth + HUB_DROP * drop }
   }
-  const lastDepth = depths[ringCount - 1]
-  const drop = depth - lastDepth
-  const tips = placeTips(rings[ringCount - 1], tipCount).map((tip) => {
-    const bumps = noise(
-      tip.point.x * params.undersideNoiseFrequency,
-      tip.point.y * params.undersideNoiseFrequency,
-    )
-    const shortening = (TIP_SHORTENING * drop * (bumps + 1)) / 2
-    return { ...tip, depth: depth - shortening }
-  })
   return {
     rings,
     depths,
-    tips,
-    hubDepth: lastDepth + HUB_DROP * drop,
+    tips: [{ point: { x: 0, y: 0 }, depth, firstPoint: 0 }],
   }
+}
+
+// the hub is straight below the center, so a tip's distance from the center
+// is how much room it has from the hub
+function crowded(tips: Omit<Tip, 'depth'>[], room: number) {
+  return tips.some((tip, index) => {
+    const next = tips[(index + 1) % tips.length].point
+    const gap = { x: next.x - tip.point.x, y: next.y - tip.point.y }
+    return length(tip.point) < room || length(gap) < room
+  })
 }
 
 // fractions of the full depth for the rim, each ring and the level below the
@@ -171,27 +188,37 @@ function placeTips(lastRing: Point2[], tipCount: number) {
 // the sector's ends seen from the center. the hub's triangles need that. the
 // fan's triangles each need the tip on the inner side of their ring edge's
 // line, and the center is on the inner side of every one, since the ring is
-// one radius per angle. staying a share of the way to the nearest of those
-// lines keeps it there
+// one radius per angle. so it goes a share of the way along to the first of
+// those lines it would cross. the nearest line in any direction was too strict:
+// on jagged rings an edge down a notch can point almost at the center, and its
+// line pinned the tips there in a clump
 function tipPoint(lastRing: Point2[], firstPoint: number, sectorSize: number) {
   const pointCount = lastRing.length
-  let reach = Infinity
+  const middle =
+    lastRing[(firstPoint + Math.floor(sectorSize / 2)) % pointCount]
+  // as a fraction of the way to the middle point. the two edges meeting there
+  // stop it at 1 anyway
+  let reach = 1
   for (let step = 0; step < sectorSize; step++) {
     const start = lastRing[(firstPoint + step) % pointCount]
     const end = lastRing[(firstPoint + step + 1) % pointCount]
-    const edge = { x: end.x - start.x, y: end.y - start.y }
-    reach = Math.min(reach, (start.x * end.y - start.y * end.x) / length(edge))
+    // only edges the ray runs toward can stop it
+    const approach = cross(middle, { x: end.x - start.x, y: end.y - start.y })
+    if (approach <= 0) continue
+    reach = Math.min(reach, cross(start, end) / approach)
   }
-  const middle =
-    lastRing[(firstPoint + Math.floor(sectorSize / 2)) % pointCount]
-  const scale = (TIP_SPREAD * reach) / length(middle)
+  const scale = TIP_SPREAD * reach
   return { x: middle.x * scale, y: middle.y * scale }
 }
 
-function averageRadius(footprint: Point2[]) {
+function cross(a: Point2, b: Point2) {
+  return a.x * b.y - a.y * b.x
+}
+
+function averageRadius(outline: Point2[]) {
   let total = 0
-  for (const point of footprint) total += length(point)
-  return total / footprint.length
+  for (const point of outline) total += length(point)
+  return total / outline.length
 }
 
 function length(point: Point2) {
