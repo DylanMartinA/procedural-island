@@ -3,10 +3,9 @@ import { createNoise2D } from './noise'
 import type { IslandParams } from './params'
 import type { Rng } from './random'
 
-// islands at least this wide on average close the underside with several tips
-// instead of one
-const MULTI_TIP_RADIUS = 8
-const MULTI_TIP_COUNT = 3
+// a tip for every this much average radius. at the defaults all but a few
+// lobed islands keep one, and at the biggest radius they get four or five
+const RADIUS_PER_TIP = 3.5
 // with several tips, the rings follow the same taper but only fill this much
 // of the depth, and the tips hang the rest of the way. rings filling all of
 // it left the last one so small and so close to full depth that the tips
@@ -59,10 +58,10 @@ export function buildUnderside(
   // full depth below the rim, where the taper closes in on the center
   const depth = params.undersideDepthRatio * radius
   // every sector needs a point between its ends to aim its tip at
-  const tipCount =
-    radius >= MULTI_TIP_RADIUS
-      ? Math.min(MULTI_TIP_COUNT, Math.floor(footprint.length / 2))
-      : 1
+  const tipCount = Math.min(
+    Math.max(Math.floor(radius / RADIUS_PER_TIP), 1),
+    Math.floor(footprint.length / 2),
+  )
   const ringSpan = tipCount > 1 ? SPLIT_DEPTH : 1
   const levelDepths = steppedDepths(ringCount, ringSpan)
   // the taper is nearly flat under the rim, so the gaps between the top rings'

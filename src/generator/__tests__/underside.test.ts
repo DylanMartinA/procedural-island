@@ -69,6 +69,23 @@ describe('underside', () => {
     }
   })
 
+  it('adds tips as the island gets bigger', () => {
+    // the footprint scales straight up with the radius for a given seed, so
+    // the count can only go up along these
+    const radii = [2, 6, 8, 12, 16]
+    for (const seed of SEEDS) {
+      const counts = radii.map((footprintRadius) => {
+        const params = { ...DEFAULT_PARAMS, footprintRadius }
+        return buildIsland(seed, params).underside.tips.length
+      })
+      expect(counts[0]).toBe(1)
+      for (let index = 1; index < counts.length; index++) {
+        expect(counts[index]).toBeGreaterThanOrEqual(counts[index - 1])
+      }
+      expect(counts[counts.length - 1]).toBeGreaterThanOrEqual(4)
+    }
+  })
+
   it('keeps large islands closed and facing out', () => {
     for (let seed = 0; seed < 50; seed++) {
       const island = generateIsland(seed, LARGE_PARAMS)
