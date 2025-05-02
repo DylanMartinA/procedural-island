@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { generateFootprint } from '../footprint'
 import { generateIsland } from '../island'
 import { buildIslandMesh } from '../mesh'
-import { DEFAULT_PARAMS } from '../params'
+import { DEFAULT_PARAMS, PARAM_RANGES } from '../params'
 import { createRng } from '../random'
 import { topPoints, topTriangles } from '../topPoints'
 import { createHeightField, pointHeights } from '../topSurface'
@@ -76,19 +76,39 @@ describe('underside', () => {
     }
   })
 
-  it('shrinks the rings as they go deeper', () => {
+  it('steps the rings down, with short ledges every two rings', () => {
     for (const seed of SEEDS) {
-      const { footprint, underside } = buildIsland(seed)
-      const sides = [footprint, ...underside.rings]
-      for (let ring = 1; ring < sides.length; ring++) {
-        sides[ring].forEach((point, index) => {
-          const above = sides[ring - 1][index]
-          expect(distanceFromAxis(point)).toBeLessThan(distanceFromAxis(above))
-        })
+      const { underside } = buildIsland(seed)
+      const levels = [0, ...underside.depths]
+      const gaps = levels.slice(1).map((depth, index) => depth - levels[index])
+      // between rings 2 and 3, 4 and 5, 6 and 7. the rim's gap is the first
+      const ledges = [2, 4, 6]
+      const walls = gaps.filter((_, index) => !ledges.includes(index))
+      for (const ledge of ledges) {
+        expect(gaps[ledge]).toBeGreaterThan(0)
+        expect(gaps[ledge]).toBeLessThan(Math.min(...walls) / 2)
       }
-      const depths = [0, ...underside.depths]
-      for (let level = 1; level < depths.length; level++) {
-        expect(depths[level]).toBeGreaterThan(depths[level - 1])
+    }
+  })
+
+  it('lets neighboring rings swap radius only a little', () => {
+    const noisiest = {
+      ...DEFAULT_PARAMS,
+      undersideNoiseShare: PARAM_RANGES.undersideNoiseShare.max,
+      undersideNoiseFrequency: PARAM_RANGES.undersideNoiseFrequency.max,
+    }
+    for (const params of [DEFAULT_PARAMS, noisiest]) {
+      for (const seed of SEEDS) {
+        const { footprint, underside } = buildIsland(seed, params)
+        const sides = [footprint, ...underside.rings]
+        for (let ring = 1; ring < sides.length; ring++) {
+          sides[ring].forEach((point, index) => {
+            const above = sides[ring - 1][index]
+            const pokeOut = distanceFromAxis(point) - distanceFromAxis(above)
+            const radius = distanceFromAxis(footprint[index])
+            expect(pokeOut).toBeLessThan(0.1 * radius)
+          })
+        }
       }
     }
   })
