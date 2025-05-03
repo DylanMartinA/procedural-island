@@ -17,7 +17,8 @@ export type TopSurface = {
 }
 
 // the top points first, starting with the outline, then the underside rings
-// from the top down, and the tip. point 0 first in each ring
+// from the top down, then the tips and the hub if there is one. point 0 first
+// in each ring
 export function buildIslandMesh(top: TopSurface, underside: Underside) {
   const undersideRingCount = underside.rings.length
   const pointCount = underside.rings[0].length
@@ -34,8 +35,10 @@ export function buildIslandMesh(top: TopSurface, underside: Underside) {
     return undersideVertex(level - 1, point)
   }
 
-  const tipVertex = undersideStart + undersideRingCount * pointCount
-  const vertexCount = tipVertex + 1
+  const { tips, hubDepth } = underside
+  const tipStart = undersideStart + undersideRingCount * pointCount
+  const hubVertex = tipStart + tips.length
+  const vertexCount = hubVertex + (hubDepth === undefined ? 0 : 1)
   const positions = new Float32Array(vertexCount * 3)
   top.points.forEach((point, index) => {
     writeVertex(positions, index, point, top.heights[index])
@@ -47,10 +50,19 @@ export function buildIslandMesh(top: TopSurface, underside: Underside) {
       writeVertex(positions, vertex, point, -depth)
     })
   })
-  writeVertex(positions, tipVertex, underside.tip, -underside.tipDepth)
+  tips.forEach((tip, index) => {
+    writeVertex(positions, tipStart + index, tip.point, -tip.depth)
+  })
+  if (hubDepth !== undefined) {
+    writeVertex(positions, hubVertex, { x: 0, y: 0 }, -hubDepth)
+  }
 
-  // quads from the rim down through the underside rings, then a fan to the tip
-  const undersideTriangleCount = pointCount * (2 * undersideRingCount + 1)
+  // quads from the rim down through the underside rings, a fan from each tip
+  // over its sector of the last ring, which covers every last ring edge once,
+  // and two triangles per tip around the hub
+  const hubTriangleCount = hubDepth === undefined ? 0 : tips.length * 2
+  const undersideTriangleCount =
+    pointCount * (2 * undersideRingCount + 1) + hubTriangleCount
   const indices = new Uint32Array(
     (top.triangles.length + undersideTriangleCount) * 3,
   )
@@ -80,15 +92,40 @@ export function buildIslandMesh(top: TopSurface, underside: Underside) {
     }
   }
 
-  // a fan from the last ring in to the tip, facing down
+  // counter-clockwise in footprint space faces down from here on. a lone tip's
+  // sector wraps all the way round to where it started
   const lastRing = undersideRingCount - 1
-  for (let point = 0; point < pointCount; point++) {
-    const next = (point + 1) % pointCount
-    addTriangle(
-      tipVertex,
-      undersideVertex(lastRing, point),
-      undersideVertex(lastRing, next),
-    )
+  tips.forEach((tip, index) => {
+    const nextTip = tips[(index + 1) % tips.length]
+    const sectorSize =
+      ((nextTip.firstPoint - tip.firstPoint + pointCount - 1) % pointCount) + 1
+    for (let step = 0; step < sectorSize; step++) {
+      const point = (tip.firstPoint + step) % pointCount
+      addTriangle(
+        tipStart + index,
+        undersideVertex(lastRing, point),
+        undersideVertex(lastRing, (point + 1) % pointCount),
+      )
+    }
+  })
+
+  // the fans leave a gap between each pair of neighboring tips, down from the
+  // point their sectors share. the hub closes them all
+  if (hubDepth !== undefined) {
+    tips.forEach((tip, index) => {
+      const nextTip = tips[(index + 1) % tips.length]
+      const tipVertex = tipStart + index
+      addTriangle(
+        hubVertex,
+        undersideVertex(lastRing, tip.firstPoint),
+        tipVertex,
+      )
+      addTriangle(
+        hubVertex,
+        tipVertex,
+        undersideVertex(lastRing, nextTip.firstPoint),
+      )
+    })
   }
 
   return { positions, indices }
