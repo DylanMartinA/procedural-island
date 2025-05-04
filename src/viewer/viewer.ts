@@ -26,6 +26,12 @@ const FOG_COLOR = '#c8d4dc'
 // it's mostly the far side of a big island that fades
 const FOG_DENSITY = 0.008
 
+// up and down by this much over a period in seconds
+const BOB_HEIGHT = 0.15
+const BOB_PERIOD = 6
+// radians per second, a full turn in a bit under two minutes
+const SPIN_SPEED = 0.06
+
 export function startViewer() {
   const canvas = document.querySelector<HTMLCanvasElement>('#viewport')!
   const renderer = new WebGLRenderer({ canvas, antialias: true })
@@ -78,7 +84,13 @@ export function startViewer() {
   resize()
   window.addEventListener('resize', resize)
 
-  renderer.setAnimationLoop(() => {
+  renderer.setAnimationLoop((time) => {
+    // the island moves rather than the camera, so the orbit controls keep the
+    // view to themselves
+    const seconds = time / 1000
+    const bobAngle = (seconds / BOB_PERIOD) * Math.PI * 2
+    island.position.y = BOB_HEIGHT * Math.sin(bobAngle)
+    island.rotation.y = seconds * SPIN_SPEED
     // damping only eases out if update runs every frame
     controls.update()
     renderer.render(scene, camera)
