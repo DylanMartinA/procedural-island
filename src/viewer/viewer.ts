@@ -1,4 +1,5 @@
 import {
+  AmbientLight,
   Color,
   DirectionalLight,
   GridHelper,
@@ -35,10 +36,14 @@ export function startViewer() {
     regenerateIsland(island, view.seed, params)
   })
 
-  // warm ground color so the underside reads as earth instead of going flat grey
-  scene.add(new HemisphereLight('#dcecff', '#6b5844', 1.5))
+  // the fill does most of the work. with a dark ground color and a strong key,
+  // faces turned away from the sun or down went close to black, and the
+  // ledges between strata read as black lines. a lighter warm ground plus a
+  // little flat ambient keeps them at around half brightness instead
+  scene.add(new HemisphereLight('#e6f0ff', '#9c8a76', 1.6))
+  scene.add(new AmbientLight('#f4efe8', 0.6))
 
-  const sun = new DirectionalLight('#fff3e0', 2.5)
+  const sun = new DirectionalLight('#fff1de', 1.7)
   sun.position.set(8, 14, 6)
   scene.add(sun)
 
