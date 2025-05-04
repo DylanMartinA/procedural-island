@@ -3,7 +3,8 @@ body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #1b1f27;
+  /* same as the scene's sky, so there's no dark flash before the first frame */
+  background: linear-gradient(#9fc3e4, #f0e4d4);
 }
 
 #viewport {

@@ -1,11 +1,13 @@
 import {
   AmbientLight,
-  Color,
+  CanvasTexture,
   DirectionalLight,
+  FogExp2,
   GridHelper,
   HemisphereLight,
   PerspectiveCamera,
   Scene,
+  SRGBColorSpace,
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
@@ -14,12 +16,23 @@ import { createPanel } from './gui'
 import { createIslandMesh, regenerateIsland } from './island'
 import { seedFromQuery, writeSeedToUrl } from './seed'
 
+// soft blue overhead easing into a warm haze below, light enough that the
+// greens and browns stand out against it. style.css has the same pair
+const SKY_TOP = '#9fc3e4'
+const SKY_BOTTOM = '#f0e4d4'
+// halfway between the two, which is about what's behind the island
+const FOG_COLOR = '#c8d4dc'
+// about 3% at the starting camera distance and a fifth by 60 units out, so
+// it's mostly the far side of a big island that fades
+const FOG_DENSITY = 0.008
+
 export function startViewer() {
   const canvas = document.querySelector<HTMLCanvasElement>('#viewport')!
   const renderer = new WebGLRenderer({ canvas, antialias: true })
 
   const scene = new Scene()
-  scene.background = new Color('#1b1f27')
+  scene.background = skyGradient()
+  scene.fog = new FogExp2(FOG_COLOR, FOG_DENSITY)
   scene.add(new GridHelper(20, 20))
 
   const view = { seed: seedFromQuery(window.location.search) }
@@ -70,4 +83,21 @@ export function startViewer() {
     controls.update()
     renderer.render(scene, camera)
   })
+}
+
+// a background texture gets stretched to fill the screen, so a strip one pixel
+// wide is enough
+function skyGradient() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 1
+  canvas.height = 256
+  const context = canvas.getContext('2d')!
+  const gradient = context.createLinearGradient(0, 0, 0, canvas.height)
+  gradient.addColorStop(0, SKY_TOP)
+  gradient.addColorStop(1, SKY_BOTTOM)
+  context.fillStyle = gradient
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  return texture
 }
