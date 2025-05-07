@@ -1,0 +1,48 @@
+import { Group, type Mesh } from 'three'
+import type { IslandParams } from '../generator/params'
+import { createIslandMesh, regenerateIsland } from './island'
+import { MAX_SEED } from './seed'
+
+// at about 5ms an island, 16 still regenerate quickly enough to drag sliders
+// at the defaults
+const GRID_SIDE = 4
+// sized for the default radius, where the furthest any of 200 seeds reached
+// from its axis was about 11.5. they spin, so two of those side by side need
+// close to 24 to stay clear of each other
+const CELL_SIZE = 24
+
+// islands on the same params, counting up from the first seed along +x a row
+// at a time, from -z to +z. read like a page from the viewer's grid camera
+export function createCompareGrid() {
+  const group = new Group()
+  const islands: Mesh[] = []
+
+  // builds the islands the first time and regenerates them in place after that
+  function update(firstSeed: number, params: IslandParams) {
+    const middle = (GRID_SIDE - 1) / 2
+    for (let index = 0; index < GRID_SIDE * GRID_SIDE; index++) {
+      const seed = gridSeed(firstSeed, index)
+      if (index < islands.length) {
+        regenerateIsland(islands[index], seed, params)
+        continue
+      }
+      const island = createIslandMesh(seed, params)
+      const row = Math.floor(index / GRID_SIDE)
+      const column = index % GRID_SIDE
+      island.position.set(
+        (column - middle) * CELL_SIZE,
+        0,
+        (row - middle) * CELL_SIZE,
+      )
+      group.add(island)
+      islands.push(island)
+    }
+  }
+
+  return { group, islands, update }
+}
+
+// wraps round to 0 past the last seed
+function gridSeed(firstSeed: number, index: number) {
+  return (firstSeed + index) % (MAX_SEED + 1)
+}
