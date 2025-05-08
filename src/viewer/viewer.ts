@@ -8,6 +8,7 @@ import {
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
+  Vector2,
   Vector3,
   WebGLRenderer,
 } from 'three'
@@ -37,6 +38,8 @@ const SPIN_SPEED = 0.06
 // looking down the grid's columns about 30 degrees from level, far enough back
 // to fit it at the default radius on a landscape screen
 const COMPARE_CAMERA_POSITION = new Vector3(0, 57, 94)
+// in css pixels. a press that moves further than this was an orbit drag
+const CLICK_SLOP = 4
 
 export function startViewer() {
   const canvas = document.querySelector<HTMLCanvasElement>('#viewport')!
@@ -111,6 +114,33 @@ export function startViewer() {
       controls.target.copy(singleCamera.target)
     }
   }
+
+  // clicking an island in the grid opens it on its own, the same as typing its
+  // seed in and switching compare off
+  function openIsland(seed: number) {
+    view.seed = seed
+    view.compare = false
+    for (const controller of panel.controllers) controller.updateDisplay()
+    writeSeedToUrl(seed)
+    switchView()
+    regenerate()
+  }
+
+  const press = new Vector2()
+  canvas.addEventListener('pointerdown', (event) => {
+    press.set(event.clientX, event.clientY)
+  })
+  canvas.addEventListener('pointerup', (event) => {
+    if (!view.compare || event.button !== 0) return
+    const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y)
+    if (moved > CLICK_SLOP) return
+    const pointer = new Vector2(
+      (event.offsetX / canvas.clientWidth) * 2 - 1,
+      1 - (event.offsetY / canvas.clientHeight) * 2,
+    )
+    const seed = grid.seedAt(pointer, camera)
+    if (seed !== undefined) openIsland(seed)
+  })
 
   function resize() {
     // 3x phone screens cost a lot of fill rate and look about the same as 2x

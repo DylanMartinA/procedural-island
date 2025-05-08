@@ -1,4 +1,4 @@
-import { Group, type Mesh } from 'three'
+import { Group, Raycaster, type Camera, type Mesh, type Vector2 } from 'three'
 import type { IslandParams } from '../generator/params'
 import { createIslandMesh, regenerateIsland } from './island'
 import { MAX_SEED } from './seed'
@@ -16,12 +16,15 @@ const CELL_SIZE = 24
 export function createCompareGrid() {
   const group = new Group()
   const islands: Mesh[] = []
+  const seeds: number[] = []
+  const raycaster = new Raycaster()
 
   // builds the islands the first time and regenerates them in place after that
   function update(firstSeed: number, params: IslandParams) {
     const middle = (GRID_SIDE - 1) / 2
     for (let index = 0; index < GRID_SIDE * GRID_SIDE; index++) {
       const seed = gridSeed(firstSeed, index)
+      seeds[index] = seed
       if (index < islands.length) {
         regenerateIsland(islands[index], seed, params)
         continue
@@ -39,7 +42,15 @@ export function createCompareGrid() {
     }
   }
 
-  return { group, islands, update }
+  // pointer is in normalized device coordinates, -1 to 1 across the canvas
+  function seedAt(pointer: Vector2, camera: Camera) {
+    raycaster.setFromCamera(pointer, camera)
+    const [hit] = raycaster.intersectObjects(islands, false)
+    if (!hit) return undefined
+    return seeds[islands.findIndex((island) => island === hit.object)]
+  }
+
+  return { group, islands, update, seedAt }
 }
 
 // wraps round to 0 past the last seed
