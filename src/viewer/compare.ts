@@ -1,6 +1,10 @@
 import { Group, Raycaster, type Camera, type Mesh, type Vector2 } from 'three'
 import type { IslandParams } from '../generator/params'
-import { createIslandMesh, regenerateIsland } from './island'
+import {
+  createIslandMaterial,
+  createIslandMesh,
+  regenerateIsland,
+} from './island'
 import { MAX_SEED } from './seed'
 
 // at about 5ms an island, 16 still regenerate quickly enough to drag sliders
@@ -18,8 +22,12 @@ export function createCompareGrid() {
   const islands: Mesh[] = []
   const seeds: number[] = []
   const raycaster = new Raycaster()
+  // they all look the same, so one does for the whole grid. clear leaves it
+  // be for the next time the grid opens
+  const material = createIslandMaterial()
 
-  // builds the islands the first time and regenerates them in place after that
+  // builds the islands if the grid is empty and regenerates them in place
+  // otherwise
   function update(firstSeed: number, params: IslandParams) {
     const middle = (GRID_SIDE - 1) / 2
     for (let index = 0; index < GRID_SIDE * GRID_SIDE; index++) {
@@ -29,7 +37,7 @@ export function createCompareGrid() {
         regenerateIsland(islands[index], seed, params)
         continue
       }
-      const island = createIslandMesh(seed, params)
+      const island = createIslandMesh(seed, params, material)
       const row = Math.floor(index / GRID_SIDE)
       const column = index % GRID_SIDE
       island.position.set(
@@ -42,6 +50,15 @@ export function createCompareGrid() {
     }
   }
 
+  // frees the islands' buffers on the gpu while the grid isn't showing. the
+  // next update builds them again
+  function clear() {
+    for (const island of islands) island.geometry.dispose()
+    group.clear()
+    islands.length = 0
+    seeds.length = 0
+  }
+
   // pointer is in normalized device coordinates, -1 to 1 across the canvas
   function seedAt(pointer: Vector2, camera: Camera) {
     raycaster.setFromCamera(pointer, camera)
@@ -50,7 +67,7 @@ export function createCompareGrid() {
     return seeds[islands.findIndex((island) => island === hit.object)]
   }
 
-  return { group, islands, update, seedAt }
+  return { group, islands, update, clear, seedAt }
 }
 
 // wraps round to 0 past the last seed

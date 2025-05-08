@@ -9,13 +9,17 @@ import {
 import { generateIsland } from '../generator/island'
 import type { IslandParams } from '../generator/params'
 
-export function createIslandMesh(seed: number, params: IslandParams) {
-  // flatShading works out face normals in the shader for the faceted look, so
-  // the vertex normals only show if it gets turned off
-  const material = new MeshStandardMaterial({
-    vertexColors: true,
-    flatShading: true,
-  })
+// flatShading works out face normals in the shader for the faceted look, so
+// the vertex normals only show if it gets turned off
+export function createIslandMaterial() {
+  return new MeshStandardMaterial({ vertexColors: true, flatShading: true })
+}
+
+export function createIslandMesh(
+  seed: number,
+  params: IslandParams,
+  material: MeshStandardMaterial,
+) {
   return new Mesh(createIslandGeometry(seed, params), material)
 }
 

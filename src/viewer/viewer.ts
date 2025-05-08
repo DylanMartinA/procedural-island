@@ -16,7 +16,11 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DEFAULT_PARAMS } from '../generator/params'
 import { createCompareGrid } from './compare'
 import { createPanel } from './gui'
-import { createIslandMesh, regenerateIsland } from './island'
+import {
+  createIslandMaterial,
+  createIslandMesh,
+  regenerateIsland,
+} from './island'
 import { seedFromQuery, writeSeedToUrl } from './seed'
 
 // soft blue overhead easing into a warm haze below, light enough that the
@@ -54,7 +58,7 @@ export function startViewer() {
 
   const view = { seed: seedFromQuery(window.location.search), compare: false }
   const params = { ...DEFAULT_PARAMS }
-  const island = createIslandMesh(view.seed, params)
+  const island = createIslandMesh(view.seed, params, createIslandMaterial())
   scene.add(island)
   const grid = createCompareGrid()
   scene.add(grid.group)
@@ -99,7 +103,7 @@ export function startViewer() {
 
   function switchView() {
     island.visible = !view.compare
-    grid.group.visible = view.compare
+    if (!view.compare) grid.clear()
     // the ground grid would just sit in the gap between the middle islands,
     // and at the grid camera's distance the fog washes out the back rows
     ground.visible = !view.compare
