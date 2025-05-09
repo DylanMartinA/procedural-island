@@ -15,6 +15,7 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DEFAULT_PARAMS } from '../generator/params'
 import { createCompareGrid } from './compare'
+import { frameBox } from './framing'
 import { createPanel } from './gui'
 import {
   createIslandMaterial,
@@ -39,9 +40,8 @@ const BOB_PERIOD = 6
 // radians per second, a full turn in a bit under two minutes
 const SPIN_SPEED = 0.06
 
-// looking down the grid's columns about 30 degrees from level, far enough back
-// to fit it at the default radius on a landscape screen
-const COMPARE_CAMERA_POSITION = new Vector3(0, 57, 94)
+// looking down the grid's columns about 30 degrees from level
+const COMPARE_DIRECTION = new Vector3(0, 0.6, 1)
 // in css pixels. a press that moves further than this was an orbit drag
 const CLICK_SLOP = 4
 
@@ -76,8 +76,14 @@ export function startViewer() {
   // only the view that's showing gets rebuilt, the other catches up when it's
   // switched back to
   function regenerate() {
-    if (view.compare) grid.update(view.seed, params)
-    else regenerateIsland(island, view.seed, params)
+    if (!view.compare) {
+      regenerateIsland(island, view.seed, params)
+      return
+    }
+    grid.update(view.seed, params)
+    // the grid's size changes with the params and the seeds, so it gets
+    // framed again every time
+    frameBox(camera, controls.target, grid.bounds)
   }
 
   // the fill does most of the work. with a dark ground color and a strong key,
@@ -111,7 +117,8 @@ export function startViewer() {
     if (view.compare) {
       singleCamera.position.copy(camera.position)
       singleCamera.target.copy(controls.target)
-      camera.position.copy(COMPARE_CAMERA_POSITION)
+      // just the direction, the grid gets framed once it's built
+      camera.position.copy(COMPARE_DIRECTION)
       controls.target.set(0, 0, 0)
     } else {
       camera.position.copy(singleCamera.position)
@@ -153,6 +160,8 @@ export function startViewer() {
     renderer.setSize(window.innerWidth, window.innerHeight, false)
     camera.aspect = window.innerWidth / window.innerHeight
     camera.updateProjectionMatrix()
+    // a narrower screen needs the camera further back to fit the grid
+    if (view.compare) frameBox(camera, controls.target, grid.bounds)
   }
 
   resize()
