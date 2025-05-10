@@ -29,6 +29,7 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
       ['heightNoiseAmplitude', 'noise amplitude'],
       ['heightNoiseOctaves', 'noise octaves'],
       ['heightNoisePersistence', 'noise persistence'],
+      ['terraceSteps', 'terrace steps'],
     ],
   },
   {

@@ -27,6 +27,9 @@ export type IslandParams = {
   // fbm layers on the height noise, see fbm.ts
   heightNoiseOctaves: number
   heightNoisePersistence: number
+  // levels from the rim up to the plateau that the heights get rounded to. 0
+  // leaves them smooth
+  terraceSteps: number
 
   undersideRingCount: number
   // underside depth as a multiple of the footprint's average radius
@@ -74,6 +77,7 @@ export const DEFAULT_PARAMS: IslandParams = {
   // top, so that octave is mostly a little roughness now
   heightNoiseOctaves: 4,
   heightNoisePersistence: 0.5,
+  terraceSteps: 0,
 
   undersideRingCount: 8,
   // keeps seed 42 at about the fixed depth of 8 it had before
@@ -120,6 +124,9 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   heightNoiseOctaves: { min: 1, max: 8, integer: true },
   // past 1 the finest octaves would outweigh the broad ones
   heightNoisePersistence: { min: 0, max: 1 },
+  // at the defaults, 8 steps leave under a tenth of the top's faces flat on a
+  // level, and past that it mostly reads as rougher noise
+  terraceSteps: { min: 0, max: 8, integer: true },
 
   undersideRingCount: { min: 1, max: 32, integer: true },
   // at 0 a flat top and a flat underside close on each other with no volume

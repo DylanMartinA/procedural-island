@@ -28,10 +28,22 @@ export function createHeightField(rng: Rng, params: IslandParams): HeightField {
       point.x * params.heightNoiseFrequency,
       point.y * params.heightNoiseFrequency,
     )
-    return (
+    const height =
       falloff * (params.plateauHeight + params.heightNoiseAmplitude * bumps)
-    )
+    return terrace(height, params)
   }
+}
+
+// rounds to the nearest level, so the top comes out as flat tiers with sloped
+// risers between them. the levels are fractions of the plateau height rather
+// than of each island's own height range, so they line up from one island to
+// the next. a flat top has no plateau height to split up
+function terrace(height: number, params: IslandParams) {
+  if (params.terraceSteps === 0 || params.plateauHeight === 0) return height
+  const step = params.plateauHeight / params.terraceSteps
+  // js rounds halves up and dart away from zero, which only differ below 0,
+  // and heights never go there
+  return Math.round(height / step) * step
 }
 
 // the outline's own points sit on the rim. everything else is measured against
