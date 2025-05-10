@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateFootprint } from '../footprint'
-import { buildIslandMesh, computeVertexNormals } from '../mesh'
+import { buildIslandMesh } from '../mesh'
+import { computeVertexNormals } from '../normals'
 import { clampParams, DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
 import { topPoints, topTriangles } from '../topPoints'

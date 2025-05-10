@@ -84,6 +84,14 @@ function cross(a: Point2, b: Point2) {
   return a.x * b.y - a.y * b.x
 }
 
+export function averageRadius(outline: Point2[]) {
+  let total = 0
+  for (const point of outline) {
+    total += Math.sqrt(point.x * point.x + point.y * point.y)
+  }
+  return total / outline.length
+}
+
 // always the same draws whatever the chance, so dragging the chance slider
 // doesn't reshuffle the noise drawn after the footprint
 function placeLobes(rng: Rng, chance: number) {

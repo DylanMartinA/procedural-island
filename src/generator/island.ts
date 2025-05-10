@@ -1,6 +1,7 @@
 import { faceColors } from './colors'
 import { generateFootprint } from './footprint'
-import { buildIslandMesh, computeVertexNormals, type MeshArrays } from './mesh'
+import { buildIslandMesh, type MeshArrays } from './mesh'
+import { computeVertexNormals } from './normals'
 import { clampParams, DEFAULT_PARAMS, type IslandParams } from './params'
 import { createRng } from './random'
 import { topPoints, topTriangles } from './topPoints'

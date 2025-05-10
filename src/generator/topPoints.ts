@@ -1,7 +1,8 @@
 import { footprintRadiusAt, type Point2 } from './footprint'
 import type { IslandParams } from './params'
 import type { Rng } from './random'
-import { insertEdges, triangulate, type Triangle } from './triangulate'
+import { insertEdges } from './insertEdges'
+import { triangulate, type Triangle } from './triangulate'
 
 // how far a point can wander from its grid spot, as a fraction of the spacing
 // each way. under a half, so neighbors can't land on top of each other
