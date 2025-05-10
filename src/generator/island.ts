@@ -36,6 +36,11 @@ export function generateIsland(
     positions,
     normals,
     indices,
-    faceColors: faceColors(positions, indices, triangles.length),
+    faceColors: faceColors(
+      positions,
+      indices,
+      triangles.length,
+      underside.strataStarts,
+    ),
   }
 }

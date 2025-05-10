@@ -16,7 +16,8 @@ const WARP_SAMPLE_OFFSET = 31.7
 const WARP_FREQUENCY_RATIO = 0.5
 
 // radians either side of a lobe's center. 0.4 made pointed spurs, 0.9 just
-// broad bulges
+// broad bulges. at 0.6, over 400 seeds, outlines with lobes had no more thin
+// parts than ones without, so the spurs left come from the noise
 const LOBE_HALF_WIDTH = 0.6
 
 export function generateFootprint(rng: Rng, params: IslandParams) {

@@ -8,16 +8,17 @@ const DIRT_FLATTEST = 0.6
 // three floats per triangle, in index order. a color per vertex blended across
 // every face sharing it, so the strata bands and the dirt smeared out over
 // whole ring gaps. one per face keeps the edges sharp. the top's triangles come
-// first in indices, the rest are the underside
+// first in indices, the rest are the underside. strataStarts are depths below
+// the rim, see Underside
 export function faceColors(
   positions: Float32Array,
   indices: Uint32Array,
   topTriangleCount: number,
+  strataStarts: number[],
 ) {
   const triangleCount = indices.length / 3
   const heights = new Float64Array(triangleCount)
   let peak = 0
-  let deepest = 0
   for (let triangle = 0; triangle < triangleCount; triangle++) {
     const [a, b, c] = indices.subarray(triangle * 3, triangle * 3 + 3)
     const cornerHeights = [a, b, c].map((vertex) => positions[vertex * 3 + 1])
@@ -31,16 +32,15 @@ export function faceColors(
     // the middle of the face's span rather than its centroid. the two halves of
     // a quad between rings have their centroids at different depths, and a band
     // edge falling between them made a row of teeth
-    const height = (Math.min(...cornerHeights) + Math.max(...cornerHeights)) / 2
-    heights[triangle] = height
-    deepest = Math.min(deepest, height)
+    heights[triangle] =
+      (Math.min(...cornerHeights) + Math.max(...cornerHeights)) / 2
   }
 
   const colors = new Float32Array(triangleCount * 3)
   for (let triangle = 0; triangle < triangleCount; triangle++) {
     const height = heights[triangle]
     if (triangle >= topTriangleCount) {
-      colors.set(strataColor(height / deepest), triangle * 3)
+      colors.set(strataColor(-height, strataStarts), triangle * 3)
       continue
     }
     // at plateau height 0 the whole top is flat at 0 and there's no range
@@ -79,12 +79,16 @@ function faceNormalY(
   return normalY / length
 }
 
-// depthFraction runs from 0 at the rim to 1 at the deepest face. that face
-// itself would land one past the last band
-function strataColor(depthFraction: number) {
-  const bandCount = PALETTE.strata.length
-  const band = Math.min(Math.floor(depthFraction * bandCount), bandCount - 1)
-  return PALETTE.strata[band]
+// a band per stratum, so the colors change where the rock steps in instead
+// of at even shares of the depth. a ledge faces down, the underside of the
+// stratum above it, so it takes that one's color. the last stratum, the one
+// the tips hang from, always gets the last color
+function strataColor(depth: number, strataStarts: number[]) {
+  const stratum = strataStarts.filter((start) => depth > start).length
+  const last = PALETTE.strata.length - 1
+  if (stratum === strataStarts.length) return PALETTE.strata[last]
+  // more strata than colors start over from the top, short of the last one
+  return PALETTE.strata[stratum % last]
 }
 
 function mix(from: Rgb, to: Rgb, amount: number): Rgb {

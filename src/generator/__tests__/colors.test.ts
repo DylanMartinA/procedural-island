@@ -24,6 +24,22 @@ function flatTriangle(height: number): Corner[] {
   ]
 }
 
+// a wall between two depths below the rim, as two triangles
+function quad(top: number, bottom: number): Corner[][] {
+  return [
+    [
+      [0, -top, 0],
+      [1, -top, 0],
+      [0, -bottom, 0],
+    ],
+    [
+      [1, -top, 0],
+      [1, -bottom, 0],
+      [0, -bottom, 0],
+    ],
+  ]
+}
+
 function colorOf(colors: Float32Array, triangle: number) {
   return Array.from(colors.subarray(triangle * 3, triangle * 3 + 3))
 }
@@ -45,7 +61,7 @@ describe('faceColors', () => {
       flatTriangle(1),
       flatTriangle(2),
     ])
-    const colors = faceColors(positions, indices, 3)
+    const colors = faceColors(positions, indices, 3, [])
     expectColor(colorOf(colors, 0), PALETTE.grassLow)
     expectColor(
       colorOf(colors, 1),
@@ -73,7 +89,7 @@ describe('faceColors', () => {
       slopedTriangle(0.5),
       flatTriangle(2),
     ])
-    const colors = faceColors(positions, indices, 4)
+    const colors = faceColors(positions, indices, 4, [])
     const peak = 2
     const grassAt = (triangle: number) => {
       const height = positions[indices[triangle * 3 + 2] * 3 + 1] / 3
@@ -87,35 +103,41 @@ describe('faceColors', () => {
     expectColor(colorOf(colors, 2), PALETTE.dirt)
   })
 
-  it('bands the underside by depth, both halves of a quad together', () => {
-    // one top face, then a quad from depth 1 to 2 split in two, then a face
-    // from 2 down to 2.8. their middles sit at 1.5 and 2.4, so 0.625 and 1 of
-    // the way down. the quad's centroids at 0.56 and 0.69 straddle the band
-    // edge at 4 / 6, which split quads into teeth before
+  it('bands the underside by stratum, ledges with the one above', () => {
+    // strata starting 2 and 4 below the rim. a wall from 0.5 down to 1.8, the
+    // ledge under it from 1.8 to 2, the next wall from 2 to 3.5, then a face
+    // from 4 to 5 in the last stratum. a ledge and a wall each as the two
+    // halves of a quad
     const { positions, indices } = buildMesh([
       flatTriangle(0),
-      [
-        [0, -1, 0],
-        [1, -1, 0],
-        [0, -2, 0],
-      ],
-      [
-        [1, -1, 0],
-        [1, -2, 0],
-        [0, -2, 0],
-      ],
-      [
-        [0, -2, 0],
-        [1, -2, 0],
-        [0, -2.8, 0],
-      ],
+      ...quad(0.5, 1.8),
+      ...quad(1.8, 2),
+      ...quad(2, 3.5),
+      quad(4, 5)[0],
     ])
-    const colors = faceColors(positions, indices, 1)
-    const bandCount = PALETTE.strata.length
-    const quadBand = PALETTE.strata[Math.floor(0.625 * bandCount)]
-    expectColor(colorOf(colors, 1), quadBand)
-    expectColor(colorOf(colors, 2), quadBand)
-    expectColor(colorOf(colors, 3), PALETTE.strata[bandCount - 1])
+    const colors = faceColors(positions, indices, 1, [2, 4])
+    const { strata } = PALETTE
+    for (const triangle of [1, 2, 3, 4]) {
+      expectColor(colorOf(colors, triangle), strata[0])
+    }
+    expectColor(colorOf(colors, 5), strata[1])
+    expectColor(colorOf(colors, 6), strata[1])
+    expectColor(colorOf(colors, 7), strata[strata.length - 1])
+  })
+
+  it('starts the colors over when there are more strata than colors', () => {
+    // a face in each of 8 strata
+    const strataStarts = [1, 2, 3, 4, 5, 6, 7]
+    const faces = [0, ...strataStarts].map(
+      (depth) => quad(depth + 0.2, depth + 0.8)[0],
+    )
+    const { positions, indices } = buildMesh([flatTriangle(0), ...faces])
+    const colors = faceColors(positions, indices, 1, strataStarts)
+    const { strata } = PALETTE
+    const expected = [0, 1, 2, 3, 4, 0, 1, strata.length - 1]
+    expected.forEach((band, stratum) => {
+      expectColor(colorOf(colors, stratum + 1), strata[band])
+    })
   })
 
   it('gives a flat top low grass instead of dividing by zero', () => {
@@ -124,7 +146,7 @@ describe('faceColors', () => {
       flatTriangle(0),
       flatTriangle(-2),
     ])
-    const colors = faceColors(positions, indices, 2)
+    const colors = faceColors(positions, indices, 2, [])
     expectColor(colorOf(colors, 0), PALETTE.grassLow)
     expectColor(colorOf(colors, 1), PALETTE.grassLow)
   })

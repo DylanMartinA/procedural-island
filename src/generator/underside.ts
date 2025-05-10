@@ -44,6 +44,9 @@ export type Underside = {
   rings: Point2[][]
   // how far below the rim each ring sits
   depths: number[]
+  // how far below the rim each stratum after the first starts, at the lower
+  // edge of the ledge above it
+  strataStarts: number[]
   // in order around the last ring. a single tip sits straight below the
   // center and its sector is the whole ring
   tips: Tip[]
@@ -105,6 +108,8 @@ export function buildUnderside(
     )
     depths.push(levelDepths[ring] * depth)
   }
+  // a ledge's gap runs from the ring above it down to depths[gap]
+  const strataStarts = depths.filter((_, gap) => isLedge(gap, ringCount))
 
   // one fewer each time they don't fit. the rings were already laid out for
   // several though, so an island that ends up with one still has its tip
@@ -124,11 +129,18 @@ export function buildUnderside(
       const shortening = (TIP_SHORTENING * drop * (bumps + 1)) / 2
       return { ...tip, depth: depth - shortening }
     })
-    return { rings, depths, tips, hubDepth: lastDepth + HUB_DROP * drop }
+    return {
+      rings,
+      depths,
+      strataStarts,
+      tips,
+      hubDepth: lastDepth + HUB_DROP * drop,
+    }
   }
   return {
     rings,
     depths,
+    strataStarts,
     tips: [{ point: { x: 0, y: 0 }, depth, firstPoint: 0 }],
   }
 }
@@ -154,10 +166,15 @@ function steppedDepths(ringCount: number, span: number) {
   const wallGap = (span - ledgeCount * ledgeGap) / (gapCount - ledgeCount)
   const levels = [0]
   for (let gap = 0; gap < gapCount; gap++) {
-    const isLedge = gap > 0 && gap < ringCount && gap % STRATUM_RINGS === 0
-    levels.push(levels[gap] + (isLedge ? ledgeGap : wallGap))
+    levels.push(levels[gap] + (isLedge(gap, ringCount) ? ledgeGap : wallGap))
   }
   return levels
+}
+
+// gap 0 runs from the rim to the first ring, and gap ringCount from the last
+// ring down to the tips
+function isLedge(gap: number, ringCount: number) {
+  return gap > 0 && gap < ringCount && gap % STRATUM_RINGS === 0
 }
 
 // sectors of as near equal a share of the last ring as the point count allows,

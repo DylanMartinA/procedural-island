@@ -64,7 +64,11 @@ export const DEFAULT_PARAMS: IslandParams = {
   // too few for smoothstep to round anything off
   edgeBand: 0.45,
   heightNoiseFrequency: 0.25,
-  heightNoiseAmplitude: 0.5,
+  // fbm averages its octaves, so the 0.5 picked back with one octave left the
+  // plateau about two thirds as bumpy. over 400 seeds, 0.75 puts the bumps'
+  // spread just under where one octave had it and their range just over. 0.8
+  // overshot the range and turned more of the top to dirt
+  heightNoiseAmplitude: 0.75,
   // picked on the ring mesh, where the 4th octave's wavelength was about two
   // ring spacings. it's about one and a half point spacings on the triangulated
   // top, so that octave is mostly a little roughness now
@@ -95,8 +99,10 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   footprintElongation: { min: 1, max: 3 },
   footprintLobeChance: { min: 0, max: 1 },
   footprintLobeSize: { min: 0, max: 1 },
-  // 3 is the fewest that still makes an outline
-  footprintPoints: { min: 3, max: 128, integer: true },
+  // long outline edges crowd out the interior points, see crowdsOutline. at 4
+  // or fewer there's never any left, and up to 22 the odd stretched, jagged
+  // outline out of a few thousand still lost them all and came out flat
+  footprintPoints: { min: 24, max: 128, integer: true },
 
   // at 0.04 the most stretched, lobed shapes get close to 3000 points and take
   // about 85ms to triangulate. at 0.25 the defaults still keep a couple dozen

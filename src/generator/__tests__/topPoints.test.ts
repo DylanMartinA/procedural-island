@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { generateFootprint, type Point2 } from '../footprint'
-import { DEFAULT_PARAMS } from '../params'
+import { DEFAULT_PARAMS, PARAM_RANGES } from '../params'
 import { createRng } from '../random'
 import { interiorPoints, topPoints, topTriangles } from '../topPoints'
 
@@ -68,6 +68,24 @@ describe('topPoints', () => {
       for (const point of interior) {
         expect(insidePolygon(footprint, point)).toBe(true)
       }
+    }
+  })
+
+  it('leaves room inside at the fewest outline points the params allow', () => {
+    // stretched, jagged and spaced out as far as the ranges go. below the min,
+    // outlines like these sometimes lost every interior point to the outline
+    // and came out flat
+    const params = {
+      ...STRETCHED,
+      footprintPoints: PARAM_RANGES.footprintPoints.min,
+      topPointSpacing: PARAM_RANGES.topPointSpacing.max,
+      footprintIrregularity: 1,
+      footprintWarp: 2,
+    }
+    for (let seed = 0; seed < 300; seed++) {
+      const footprint = generateFootprint(createRng(seed), params)
+      const points = topPoints(footprint, createRng(seed), params)
+      expect(points.length, `seed ${seed}`).toBeGreaterThan(footprint.length)
     }
   })
 
