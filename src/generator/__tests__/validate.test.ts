@@ -119,6 +119,17 @@ describe('generated islands', () => {
     }
   })
 
+  it('pass validation at every terrace step count', () => {
+    const { min, max } = PARAM_RANGES.terraceSteps
+    for (let terraceSteps = min + 1; terraceSteps <= max; terraceSteps++) {
+      for (let seed = 0; seed < 30; seed++) {
+        const params = { ...DEFAULT_PARAMS, terraceSteps }
+        const problems = validateMesh(generateIsland(seed, params))
+        expect(problems, `${terraceSteps} steps seed ${seed}`).toEqual([])
+      }
+    }
+  })
+
   it('pass validation with random params across 300 seeds', () => {
     const pick = createRng(2025)
     for (let seed = 0; seed < 300; seed++) {

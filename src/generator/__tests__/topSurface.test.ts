@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateFootprint } from '../footprint'
 import { buildIslandMesh, computeVertexNormals } from '../mesh'
-import { DEFAULT_PARAMS } from '../params'
+import { clampParams, DEFAULT_PARAMS } from '../params'
 import { createRng } from '../random'
 import { topPoints, topTriangles } from '../topPoints'
 import { createHeightField, pointHeights } from '../topSurface'
@@ -11,11 +11,7 @@ const SEEDS = [1, 2, 3, 42, 1000]
 const UNDERSIDE_RING_COUNT = DEFAULT_PARAMS.undersideRingCount
 
 // the same steps in the same order as generateIsland
-function buildIsland(
-  seed: number,
-  pointCount = DEFAULT_PARAMS.footprintPoints,
-) {
-  const params = { ...DEFAULT_PARAMS, footprintPoints: pointCount }
+function buildIsland(seed: number, params = DEFAULT_PARAMS) {
   const rng = createRng(seed)
   const footprint = generateFootprint(rng, params)
   const heightAt = createHeightField(rng, params)
@@ -40,7 +36,8 @@ function faceNormalY(positions: Float32Array, a: number, b: number, c: number) {
 describe('top surface', () => {
   it('matches vertex and index counts to the top points and triangles', () => {
     for (const pointCount of [3, 16, 64]) {
-      const { top, mesh } = buildIsland(1, pointCount)
+      const params = { ...DEFAULT_PARAMS, footprintPoints: pointCount }
+      const { top, mesh } = buildIsland(1, params)
       // underside rings plus the tip. quads from the rim down, then a fan
       const vertexCount =
         top.points.length + UNDERSIDE_RING_COUNT * pointCount + 1
@@ -116,5 +113,65 @@ describe('top surface', () => {
     expect(second.positions).toEqual(first.positions)
     expect(second.normals).toEqual(first.normals)
     expect(second.indices).toEqual(first.indices)
+  })
+})
+
+describe('terraces', () => {
+  it('rounds every height to a level, with the rim on the bottom one', () => {
+    for (const terraceSteps of [1, 3, 8]) {
+      const params = { ...DEFAULT_PARAMS, terraceSteps }
+      const step = params.plateauHeight / terraceSteps
+      for (const seed of SEEDS) {
+        const { footprint, top } = buildIsland(seed, params)
+        const levels = top.heights.map((height) => height / step)
+        for (const level of levels) {
+          expect(level).toBeCloseTo(Math.round(level), 9)
+          expect(level).toBeGreaterThanOrEqual(0)
+        }
+        expect(levels.slice(0, footprint.length)).toEqual(
+          footprint.map(() => 0),
+        )
+      }
+    }
+  })
+
+  it('stays within half a level of the smooth heights', () => {
+    const smooth = buildIsland(42).top.heights
+    const params = { ...DEFAULT_PARAMS, terraceSteps: 4 }
+    const halfStep = params.plateauHeight / 4 / 2
+    buildIsland(42, params).top.heights.forEach((height, index) => {
+      expect(Math.abs(height - smooth[index])).toBeLessThanOrEqual(halfStep)
+    })
+  })
+
+  it('only moves the top surface up or down', () => {
+    // no rng draws and no change to which points get joined up, so the
+    // footprint, the underside and the triangles all stay put
+    for (const seed of SEEDS) {
+      const smooth = buildIsland(seed)
+      const terraced = buildIsland(seed, { ...DEFAULT_PARAMS, terraceSteps: 3 })
+      expect(terraced.mesh.indices).toEqual(smooth.mesh.indices)
+      const topEnd = smooth.top.points.length
+      const { positions } = terraced.mesh
+      smooth.mesh.positions.forEach((value, index) => {
+        const vertex = Math.floor(index / 3)
+        const isHeight = index % 3 === 1
+        if (isHeight && vertex < topEnd) return
+        expect(positions[index]).toBe(value)
+      })
+    }
+  })
+
+  it('leaves a flat top flat instead of dividing by zero', () => {
+    // clamped, so the noise gets capped at the plateau height like it would
+    // in generateIsland
+    const params = clampParams({
+      ...DEFAULT_PARAMS,
+      plateauHeight: 0,
+      terraceSteps: 4,
+    })
+    for (const height of buildIsland(1, params).top.heights) {
+      expect(height).toBeCloseTo(0, 12)
+    }
   })
 })
