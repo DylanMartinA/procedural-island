@@ -42,7 +42,10 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
   },
 ]
 
-export function createPanel(view: { seed: number }, params: IslandParams) {
+export function createPanel(
+  view: { seed: number; compare: boolean },
+  params: IslandParams,
+) {
   const gui = new GUI({ title: 'island' })
 
   // only a min, since lil-gui makes anything with both ends a slider and four
@@ -53,6 +56,9 @@ export function createPanel(view: { seed: number }, params: IslandParams) {
   })
   const actions = { randomSeed: () => seedField.setValue(randomSeed()) }
   gui.add(actions, 'randomSeed').name('random seed')
+  // the grid starts at the seed above, so the seed field and random seed page
+  // through it
+  gui.add(view, 'compare').name('compare seeds')
 
   // sliders run over the same ranges clampParams enforces
   for (const { title, fields } of FOLDERS) {
