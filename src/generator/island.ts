@@ -48,8 +48,9 @@ export function generateIsland(
     terrain: describeTerrain(
       positions,
       indices,
-      points.length,
+      points,
       triangles.length,
+      footprint,
     ),
   }
 }
