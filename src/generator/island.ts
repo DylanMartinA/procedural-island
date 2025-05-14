@@ -4,6 +4,7 @@ import { buildIslandMesh, type MeshArrays } from './mesh'
 import { computeVertexNormals } from './normals'
 import { clampParams, DEFAULT_PARAMS, type IslandParams } from './params'
 import { createRng } from './random'
+import { describeTerrain, type TerrainMetadata } from './terrain'
 import { topPoints, topTriangles } from './topPoints'
 import { createHeightField, pointHeights } from './topSurface'
 import { buildUnderside } from './underside'
@@ -11,6 +12,7 @@ import { buildUnderside } from './underside'
 export type IslandMesh = MeshArrays & {
   // srgb from 0 to 1, three per triangle in index order. see palette.ts
   faceColors: Float32Array
+  terrain: TerrainMetadata
 }
 
 export function generateIsland(
@@ -42,6 +44,13 @@ export function generateIsland(
       indices,
       triangles.length,
       underside.strataStarts,
+    ),
+    terrain: describeTerrain(
+      positions,
+      indices,
+      points,
+      triangles.length,
+      footprint,
     ),
   }
 }
