@@ -41,6 +41,16 @@ describe('createRng', () => {
   })
 })
 
+describe('getState', () => {
+  it('starts a new rng where the old one is', () => {
+    const rng = createRng(1234)
+    for (let i = 0; i < 50; i++) rng.next()
+    const resumed = createRng(rng.getState())
+    const expected = Array.from({ length: 50 }, () => rng.next())
+    expect(Array.from({ length: 50 }, () => resumed.next())).toEqual(expected)
+  })
+})
+
 describe('range', () => {
   it('stays in [min, max) and covers the span', () => {
     const rng = createRng(7)

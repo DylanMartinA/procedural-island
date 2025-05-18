@@ -21,7 +21,12 @@ export function createRng(seed: number) {
     return min + Math.floor(next() * (max - min + 1))
   }
 
-  return { next, range, int }
+  // createRng(getState()) carries on from here, the same as this one would
+  function getState() {
+    return state
+  }
+
+  return { next, range, int, getState }
 }
 
 export type Rng = ReturnType<typeof createRng>
