@@ -99,6 +99,8 @@ export function createCompareGrid() {
   return { group, islands, bounds, update, clear, seedAt }
 }
 
+export type CompareGrid = ReturnType<typeof createCompareGrid>
+
 // wraps round to 0 past the last seed
 function gridSeed(firstSeed: number, index: number) {
   return (firstSeed + index) % (MAX_SEED + 1)

@@ -44,7 +44,7 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
 ]
 
 export function createPanel(
-  view: { seed: number; compare: boolean },
+  view: { seed: number; compare: boolean; zones: boolean },
   params: IslandParams,
 ) {
   const gui = new GUI({ title: 'island' })
@@ -70,5 +70,8 @@ export function createPanel(
       if (integer) controller.step(1)
     }
   }
+
+  const placement = gui.addFolder('placement')
+  placement.add(view, 'zones').name('show zones')
   return gui
 }

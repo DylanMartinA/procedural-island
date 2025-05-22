@@ -1,28 +1,28 @@
 import {
   AmbientLight,
+  BufferGeometry,
   CanvasTexture,
   DirectionalLight,
   FogExp2,
   GridHelper,
+  Group,
   HemisphereLight,
+  Mesh,
   PerspectiveCamera,
   Scene,
   SRGBColorSpace,
-  Vector2,
-  Vector3,
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DEFAULT_PARAMS } from '../generator/params'
+import { placeOnIsland } from '../generator/placement'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
 import { createPanel } from './gui'
-import {
-  createIslandMaterial,
-  createIslandMesh,
-  regenerateIsland,
-} from './island'
+import { createIslandMaterial, regenerateIsland } from './island'
 import { seedFromQuery, writeSeedToUrl } from './seed'
+import { createViewSwitcher, pickGridIslands } from './views'
+import { createZoneOverlay } from './zoneOverlay'
 
 // soft blue overhead easing into a warm haze below, light enough that the
 // greens and browns stand out against it. style.css has the same pair
@@ -40,11 +40,6 @@ const BOB_PERIOD = 6
 // radians per second, a full turn in a bit under two minutes
 const SPIN_SPEED = 0.06
 
-// looking down the grid's columns about 30 degrees from level
-const COMPARE_DIRECTION = new Vector3(0, 0.6, 1)
-// in css pixels. a press that moves further than this was an orbit drag
-const CLICK_SLOP = 4
-
 export function startViewer() {
   const canvas = document.querySelector<HTMLCanvasElement>('#viewport')!
   const renderer = new WebGLRenderer({ canvas, antialias: true })
@@ -56,20 +51,36 @@ export function startViewer() {
   const ground = new GridHelper(20, 20)
   scene.add(ground)
 
-  const view = { seed: seedFromQuery(window.location.search), compare: false }
+  const view = {
+    seed: seedFromQuery(window.location.search),
+    compare: false,
+    zones: false,
+  }
   const params = { ...DEFAULT_PARAMS }
-  const island = createIslandMesh(view.seed, params, createIslandMaterial())
-  scene.add(island)
+  // the island and whatever sits on it, bobbing and turning together. the
+  // island's geometry gets filled in by the first regenerate
+  const single = new Group()
+  scene.add(single)
+  const island = new Mesh(new BufferGeometry(), createIslandMaterial())
+  single.add(island)
+  const zoneOverlay = createZoneOverlay()
+  zoneOverlay.points.visible = view.zones
+  single.add(zoneOverlay.points)
   const grid = createCompareGrid()
   scene.add(grid.group)
 
   // fires for the seed, the view toggle and every param alike
   const panel = createPanel(view, params)
   panel.onChange(({ property }) => {
+    // already built along with the island, so it only needs showing
+    if (property === 'zones') {
+      zoneOverlay.points.visible = view.zones
+      return
+    }
     // so a reload or a shared link comes back to the same seed. params stay
     // out of the url for now, so those reset
     if (property === 'seed') writeSeedToUrl(view.seed)
-    if (property === 'compare') switchView()
+    if (property === 'compare') switchView(view.compare)
     regenerate()
   })
 
@@ -77,7 +88,8 @@ export function startViewer() {
   // switched back to
   function regenerate() {
     if (!view.compare) {
-      regenerateIsland(island, view.seed, params)
+      const generated = regenerateIsland(island, view.seed, params)
+      zoneOverlay.update(placeOnIsland(generated))
       return
     }
     grid.update(view.seed, params)
@@ -103,28 +115,16 @@ export function startViewer() {
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
 
-  // where the single view's camera was, so coming back from the grid lands
-  // there again
-  const singleCamera = { position: new Vector3(), target: new Vector3() }
-
-  function switchView() {
-    island.visible = !view.compare
-    if (!view.compare) grid.clear()
-    // the ground grid would just sit in the gap between the middle islands,
-    // and at the grid camera's distance the fog washes out the back rows
-    ground.visible = !view.compare
-    scene.fog = view.compare ? null : fog
-    if (view.compare) {
-      singleCamera.position.copy(camera.position)
-      singleCamera.target.copy(controls.target)
-      // just the direction, the grid gets framed once it's built
-      camera.position.copy(COMPARE_DIRECTION)
-      controls.target.set(0, 0, 0)
-    } else {
-      camera.position.copy(singleCamera.position)
-      controls.target.copy(singleCamera.target)
-    }
-  }
+  // the ground grid goes too, or it would just sit in the gap between the
+  // middle islands of the compare grid
+  const switchView = createViewSwitcher({
+    scene,
+    camera,
+    controls,
+    fog,
+    single: [single, ground],
+    grid,
+  })
 
   // clicking an island in the grid opens it on its own, the same as typing its
   // seed in and switching compare off
@@ -133,25 +133,13 @@ export function startViewer() {
     view.compare = false
     for (const controller of panel.controllers) controller.updateDisplay()
     writeSeedToUrl(seed)
-    switchView()
+    switchView(false)
     regenerate()
   }
 
-  const press = new Vector2()
-  canvas.addEventListener('pointerdown', (event) => {
-    press.set(event.clientX, event.clientY)
-  })
-  canvas.addEventListener('pointerup', (event) => {
-    if (!view.compare || event.button !== 0) return
-    const moved = Math.hypot(event.clientX - press.x, event.clientY - press.y)
-    if (moved > CLICK_SLOP) return
-    const pointer = new Vector2(
-      (event.offsetX / canvas.clientWidth) * 2 - 1,
-      1 - (event.offsetY / canvas.clientHeight) * 2,
-    )
-    const seed = grid.seedAt(pointer, camera)
-    if (seed !== undefined) openIsland(seed)
-  })
+  pickGridIslands(canvas, camera, grid, view, openIsland)
+
+  regenerate()
 
   function resize() {
     // 3x phone screens cost a lot of fill rate and look about the same as 2x
@@ -174,8 +162,8 @@ export function startViewer() {
     const bobAngle = (seconds / BOB_PERIOD) * Math.PI * 2
     const bob = BOB_HEIGHT * Math.sin(bobAngle)
     const spin = seconds * SPIN_SPEED
-    island.position.y = bob
-    island.rotation.y = spin
+    single.position.y = bob
+    single.rotation.y = spin
     // the grid bobs as one, and each island spins in its own cell
     grid.group.position.y = bob
     for (const gridIsland of grid.islands) gridIsland.rotation.y = spin
