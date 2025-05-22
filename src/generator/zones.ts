@@ -3,7 +3,8 @@ export type Zone = 'open' | 'rocky' | 'steep' | 'rim'
 
 // the terrain metadata at one spot
 export type Ground = {
-  // degrees from level
+  // degrees from level, the steeper of the face's own and the terrain's
+  // around it
   slope: number
   // as a share of the top's highest point, 0 at the rim
   heightFraction: number
@@ -12,8 +13,8 @@ export type Ground = {
 }
 
 // every threshold the zones use, kept together so they get tuned together.
-// over 100 seeds at the defaults they split the samples about 39% open, 27%
-// rocky, 8% steep and 26% rim
+// over 200 seeds at the defaults they split the samples about 28% open, 28%
+// rocky, 18% steep and 26% rim
 export const ZONE_LIMITS = {
   // world units in from the outline. any closer and anything with much of a
   // footprint would hang out over the edge

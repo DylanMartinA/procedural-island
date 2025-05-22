@@ -46,15 +46,21 @@ export function placeOnIsland(island: IslandMesh): Placement[] {
     // the triangle is flat, so its corners' heights blended this way land
     // right on its surface
     const height = interpolate(terrain.heights)
+    const normal = faceNormal(positions, corners)
+    // the vertex slopes average out the faces round each vertex, and a steep
+    // face between flatter ones got lost. over 300 seeds at the defaults about
+    // a quarter of the placements sat on a face steeper than their zone
+    // allowed, some by nearly 30 degrees
+    const faceSlope = (Math.acos(normal.y) * 180) / Math.PI
     const zone = classifyGround({
-      slope: interpolate(terrain.slopes),
+      slope: Math.max(interpolate(terrain.slopes), faceSlope),
       // a flat top has no height range, same as in colors.ts
       heightFraction: peak > 0 ? height / peak : 0,
       edgeDistance: interpolate(terrain.edgeDistances),
     })
     return {
       position: { x: sample.x, y: height, z: sample.y },
-      normal: faceNormal(positions, corners),
+      normal,
       zone,
     }
   })
