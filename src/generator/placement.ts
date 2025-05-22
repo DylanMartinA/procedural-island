@@ -13,6 +13,8 @@ export type Vec3 = { x: number; y: number; z: number }
 export type Placement = {
   // on the top surface, in world space
   position: Vec3
+  // of the face it's on, unit length and pointing up out of the ground
+  normal: Vec3
   zone: Zone
 }
 
@@ -50,7 +52,11 @@ export function placeOnIsland(island: IslandMesh): Placement[] {
       heightFraction: peak > 0 ? height / peak : 0,
       edgeDistance: interpolate(terrain.edgeDistances),
     })
-    return { position: { x: sample.x, y: height, z: sample.y }, zone }
+    return {
+      position: { x: sample.x, y: height, z: sample.y },
+      normal: faceNormal(positions, corners),
+      zone,
+    }
   })
 }
 
@@ -91,4 +97,21 @@ function barycentric(
   const acrossC = aX * bY - aY * bX
   const area = acrossA + acrossB + acrossC
   return [acrossA / area, acrossB / area, acrossC / area]
+}
+
+// the top's faces are wound counter-clockwise seen from above, so this comes
+// out pointing up
+function faceNormal(positions: Float32Array, corners: Uint32Array): Vec3 {
+  const [a, b, c] = corners
+  const abX = positions[b * 3] - positions[a * 3]
+  const abY = positions[b * 3 + 1] - positions[a * 3 + 1]
+  const abZ = positions[b * 3 + 2] - positions[a * 3 + 2]
+  const acX = positions[c * 3] - positions[a * 3]
+  const acY = positions[c * 3 + 1] - positions[a * 3 + 1]
+  const acZ = positions[c * 3 + 2] - positions[a * 3 + 2]
+  const x = abY * acZ - abZ * acY
+  const y = abZ * acX - abX * acZ
+  const z = abX * acY - abY * acX
+  const length = Math.sqrt(x * x + y * y + z * z)
+  return { x: x / length, y: y / length, z: z / length }
 }
