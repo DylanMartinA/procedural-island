@@ -6,7 +6,7 @@ import {
   MeshStandardMaterial,
   SRGBColorSpace,
 } from 'three'
-import { generateIsland } from '../generator/island'
+import { generateIsland, type IslandMesh } from '../generator/island'
 import type { IslandParams } from '../generator/params'
 
 // flatShading works out face normals in the shader for the faceted look, so
@@ -20,22 +20,24 @@ export function createIslandMesh(
   params: IslandParams,
   material: MeshStandardMaterial,
 ) {
-  return new Mesh(createIslandGeometry(seed, params), material)
+  return new Mesh(islandGeometry(generateIsland(seed, params)), material)
 }
 
 // the material stays, only the geometry is rebuilt. the old one's buffers sit
-// on the gpu until disposed, and a slider drag regenerates on every tick
+// on the gpu until disposed, and a slider drag regenerates on every tick.
+// hands back what was generated, for anything that goes on top of it
 export function regenerateIsland(
   island: Mesh,
   seed: number,
   params: IslandParams,
 ) {
+  const generated = generateIsland(seed, params)
   island.geometry.dispose()
-  island.geometry = createIslandGeometry(seed, params)
+  island.geometry = islandGeometry(generated)
+  return generated
 }
 
-function createIslandGeometry(seed: number, params: IslandParams) {
-  const island = generateIsland(seed, params)
+function islandGeometry(island: IslandMesh) {
   const indexed = new BufferGeometry()
   indexed.setAttribute('position', new BufferAttribute(island.positions, 3))
   indexed.setAttribute('normal', new BufferAttribute(island.normals, 3))

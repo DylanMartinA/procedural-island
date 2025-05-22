@@ -5,9 +5,11 @@ import { computeVertexNormals } from './normals'
 // the mesh arrays so a renderer can ignore it
 export type TerrainMetadata = {
   // vertices 0 to topVertexCount - 1 are the top surface, and the first
-  // topTriangleCount triangles in indices are its faces
+  // topTriangleCount triangles in indices are its faces. the first
+  // rimVertexCount of its vertices are the rim, in order around it
   topVertexCount: number
   topTriangleCount: number
+  rimVertexCount: number
   // one value per top vertex. heights are y, with the rim at 0
   heights: Float32Array
   // degrees from level, 0 on flat ground
@@ -41,7 +43,14 @@ export function describeTerrain(
     slopes[vertex] = (Math.acos(normals[vertex * 3 + 1]) * 180) / Math.PI
     edgeDistances[vertex] = distanceToOutline(points[vertex], footprint)
   }
-  return { topVertexCount, topTriangleCount, heights, slopes, edgeDistances }
+  return {
+    topVertexCount,
+    topTriangleCount,
+    rimVertexCount: footprint.length,
+    heights,
+    slopes,
+    edgeDistances,
+  }
 }
 
 // checks every edge. the nearest outline point alone can be well off when the
