@@ -14,6 +14,7 @@ import {
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import type { IslandMesh } from '../generator/island'
 import { DEFAULT_PARAMS } from '../generator/params'
 import { placeOnIsland, type Placement } from '../generator/placement'
 import { scatterProps } from '../generator/props'
@@ -60,8 +61,10 @@ export function startViewer() {
   }
   const params = { ...DEFAULT_PARAMS }
   const propParams = { density: 1 }
-  // kept from the last regenerate, so the props can be rebuilt on their own
-  let placements: Placement[] = []
+  // kept from the last single view regenerate, which fills them in before
+  // anything reads them, so the props can be rebuilt on their own
+  let generated: IslandMesh
+  let placements: Placement[]
   // the island and whatever sits on it, bobbing and turning together. the
   // island's geometry gets filled in by the first regenerate
   const single = new Group()
@@ -101,7 +104,7 @@ export function startViewer() {
   // switched back to
   function regenerate() {
     if (!view.compare) {
-      const generated = regenerateIsland(island, view.seed, params)
+      generated = regenerateIsland(island, view.seed, params)
       placements = placeOnIsland(generated, view.seed)
       zoneOverlay.update(placements)
       rebuildProps()
@@ -114,7 +117,8 @@ export function startViewer() {
   }
 
   function rebuildProps() {
-    const propSet = scatterProps(placements, view.seed, propParams.density)
+    const { density } = propParams
+    const propSet = scatterProps(generated, placements, view.seed, density)
     propsLayer.update(propSet)
   }
 

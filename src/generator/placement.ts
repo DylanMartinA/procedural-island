@@ -68,6 +68,20 @@ export function placeOnIsland(island: IslandMesh, seed: number): Placement[] {
   })
 }
 
+// the top's height straight over or under a point in footprint space. past
+// the rim, the face along the rim there carries on out to it
+export function surfaceHeight(island: IslandMesh, point: Point2) {
+  const { positions, indices } = island
+  const triangle = containingTriangle(island, point)
+  const corners = indices.subarray(triangle * 3, triangle * 3 + 3)
+  const weights = barycentric(positions, corners, point)
+  return (
+    positions[corners[0] * 3 + 1] * weights[0] +
+    positions[corners[1] * 3 + 1] * weights[1] +
+    positions[corners[2] * 3 + 1] * weights[2]
+  )
+}
+
 // the top triangle the point is furthest inside, by its smallest barycentric
 // weight. a point right on an edge can come out a hair outside both triangles
 // there, and this still settles on one of them
