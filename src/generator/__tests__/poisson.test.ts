@@ -88,8 +88,10 @@ describe('poissonDisk', () => {
 describe('placeOnIsland', () => {
   it('gives the same placements for the same island', () => {
     for (const seed of SEEDS) {
-      const first = placeOnIsland(generateIsland(seed))
-      expect(placeOnIsland(generateIsland(seed))).toEqual(first)
+      const island = generateIsland(seed)
+      const first = placeOnIsland(island, createRng(island.rngState))
+      const again = generateIsland(seed)
+      expect(placeOnIsland(again, createRng(again.rngState))).toEqual(first)
     }
   })
 })

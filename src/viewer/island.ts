@@ -6,7 +6,8 @@ import {
   MeshStandardMaterial,
   SRGBColorSpace,
 } from 'three'
-import { generateIsland, type IslandMesh } from '../generator/island'
+import { generateIsland } from '../generator/island'
+import type { MeshArrays } from '../generator/mesh'
 import type { IslandParams } from '../generator/params'
 
 // flatShading works out face normals in the shader for the faceted look, so
@@ -20,7 +21,7 @@ export function createIslandMesh(
   params: IslandParams,
   material: MeshStandardMaterial,
 ) {
-  return new Mesh(islandGeometry(generateIsland(seed, params)), material)
+  return new Mesh(faceColoredGeometry(generateIsland(seed, params)), material)
 }
 
 // the material stays, only the geometry is rebuilt. the old one's buffers sit
@@ -33,21 +34,24 @@ export function regenerateIsland(
 ) {
   const generated = generateIsland(seed, params)
   island.geometry.dispose()
-  island.geometry = islandGeometry(generated)
+  island.geometry = faceColoredGeometry(generated)
   return generated
 }
 
-function islandGeometry(island: IslandMesh) {
+// for anything the generator builds with a color per face, props included
+export function faceColoredGeometry(
+  mesh: MeshArrays & { faceColors: Float32Array },
+) {
   const indexed = new BufferGeometry()
-  indexed.setAttribute('position', new BufferAttribute(island.positions, 3))
-  indexed.setAttribute('normal', new BufferAttribute(island.normals, 3))
-  indexed.setIndex(new BufferAttribute(island.indices, 1))
+  indexed.setAttribute('position', new BufferAttribute(mesh.positions, 3))
+  indexed.setAttribute('normal', new BufferAttribute(mesh.normals, 3))
+  indexed.setIndex(new BufferAttribute(mesh.indices, 1))
   // every face gets its own three corners, so a face's color stops at its
   // edges instead of blending into the neighbors it shares vertices with
   const geometry = indexed.toNonIndexed()
   geometry.setAttribute(
     'color',
-    new BufferAttribute(cornerColors(island.faceColors), 3),
+    new BufferAttribute(cornerColors(mesh.faceColors), 3),
   )
   return geometry
 }

@@ -16,10 +16,13 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DEFAULT_PARAMS } from '../generator/params'
 import { placeOnIsland } from '../generator/placement'
+import { scatterProps } from '../generator/props'
+import { createRng } from '../generator/random'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
 import { createPanel } from './gui'
 import { createIslandMaterial, regenerateIsland } from './island'
+import { createPropsLayer } from './props'
 import { seedFromQuery, writeSeedToUrl } from './seed'
 import { createViewSwitcher, pickGridIslands } from './views'
 import { createZoneOverlay } from './zoneOverlay'
@@ -63,6 +66,8 @@ export function startViewer() {
   scene.add(single)
   const island = new Mesh(new BufferGeometry(), createIslandMaterial())
   single.add(island)
+  const propsLayer = createPropsLayer()
+  single.add(propsLayer.group)
   const zoneOverlay = createZoneOverlay()
   zoneOverlay.points.visible = view.zones
   single.add(zoneOverlay.points)
@@ -89,7 +94,11 @@ export function startViewer() {
   function regenerate() {
     if (!view.compare) {
       const generated = regenerateIsland(island, view.seed, params)
-      zoneOverlay.update(placeOnIsland(generated))
+      // placement then props, carrying on down the island's own rng for now
+      const rng = createRng(generated.rngState)
+      const placements = placeOnIsland(generated, rng)
+      zoneOverlay.update(placements)
+      propsLayer.update(scatterProps(placements, rng))
       return
     }
     grid.update(view.seed, params)
