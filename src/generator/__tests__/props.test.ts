@@ -6,9 +6,9 @@ import { scatterProps } from '../props'
 
 const SEEDS = [1, 2, 3, 42, 1000]
 
-function populate(seed: number, params = DEFAULT_PARAMS) {
+function populate(seed: number, params = DEFAULT_PARAMS, density = 1) {
   const placements = placeOnIsland(generateIsland(seed, params), seed)
-  return { placements, propSet: scatterProps(placements, seed) }
+  return { placements, propSet: scatterProps(placements, seed, density) }
 }
 
 describe('scatterProps', () => {
@@ -88,6 +88,24 @@ describe('scatterProps', () => {
         ])
       }
       expect(kept).toBeGreaterThan(0)
+    }
+  })
+
+  it('puts nothing down at no density', () => {
+    for (const seed of SEEDS) {
+      expect(populate(seed, DEFAULT_PARAMS, 0).propSet.props).toEqual([])
+    }
+  })
+
+  it('only adds props as the density goes up', () => {
+    for (const seed of SEEDS) {
+      const sparse = populate(seed, DEFAULT_PARAMS, 0.3).propSet.props
+      const denser = populate(seed, DEFAULT_PARAMS, 0.6).propSet.props
+      const full = populate(seed, DEFAULT_PARAMS, 1).propSet.props
+      expect(sparse.length).toBeLessThan(denser.length)
+      expect(denser.length).toBeLessThan(full.length)
+      for (const prop of sparse) expect(denser).toContainEqual(prop)
+      for (const prop of denser) expect(full).toContainEqual(prop)
     }
   })
 })

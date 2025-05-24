@@ -15,7 +15,7 @@ import {
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DEFAULT_PARAMS } from '../generator/params'
-import { placeOnIsland } from '../generator/placement'
+import { placeOnIsland, type Placement } from '../generator/placement'
 import { scatterProps } from '../generator/props'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
@@ -59,6 +59,9 @@ export function startViewer() {
     zones: false,
   }
   const params = { ...DEFAULT_PARAMS }
+  const propParams = { density: 1 }
+  // kept from the last regenerate, so the props can be rebuilt on their own
+  let placements: Placement[] = []
   // the island and whatever sits on it, bobbing and turning together. the
   // island's geometry gets filled in by the first regenerate
   const single = new Group()
@@ -74,11 +77,17 @@ export function startViewer() {
   scene.add(grid.group)
 
   // fires for the seed, the view toggle and every param alike
-  const panel = createPanel(view, params)
+  const panel = createPanel(view, params, propParams)
   panel.onChange(({ property }) => {
     // already built along with the island, so it only needs showing
     if (property === 'zones') {
       zoneOverlay.points.visible = view.zones
+      return
+    }
+    // the island and its placements stay as they are. the grid has no props,
+    // and switching back to the single view rebuilds them anyway
+    if (property === 'density') {
+      if (!view.compare) rebuildProps()
       return
     }
     // so a reload or a shared link comes back to the same seed. params stay
@@ -93,15 +102,20 @@ export function startViewer() {
   function regenerate() {
     if (!view.compare) {
       const generated = regenerateIsland(island, view.seed, params)
-      const placements = placeOnIsland(generated, view.seed)
+      placements = placeOnIsland(generated, view.seed)
       zoneOverlay.update(placements)
-      propsLayer.update(scatterProps(placements, view.seed))
+      rebuildProps()
       return
     }
     grid.update(view.seed, params)
     // the grid's size changes with the params and the seeds, so it gets
     // framed again every time
     frameBox(camera, controls.target, grid.bounds)
+  }
+
+  function rebuildProps() {
+    const propSet = scatterProps(placements, view.seed, propParams.density)
+    propsLayer.update(propSet)
   }
 
   // the fill does most of the work. with a dark ground color and a strong key,

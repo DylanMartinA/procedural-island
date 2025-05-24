@@ -41,8 +41,15 @@ export type PropSet = {
 }
 
 // seed is the island's. on a stream of its own, so the props can be rebuilt
-// without going back through placement or the terrain
-export function scatterProps(placements: Placement[], seed: number): PropSet {
+// without going back through placement or the terrain. density runs from 0,
+// nothing at all, to 1, a prop on every placement whose zone takes one. it's
+// the hook for the barren to lush progression in Elaris: an island would start
+// low and climb as its owner recycles
+export function scatterProps(
+  placements: Placement[],
+  seed: number,
+  density: number,
+): PropSet {
   const rng = createRng(streamSeed(seed, RNG_STREAMS.props))
   const meshes = {
     tree: Array.from({ length: VARIANT_COUNT }, () => generateTree(rng)),
@@ -55,8 +62,11 @@ export function scatterProps(placements: Placement[], seed: number): PropSet {
     const variant = rng.int(0, VARIANT_COUNT - 1)
     const yaw = rng.range(0, Math.PI * 2)
     const scaleRoll = rng.next()
+    // each placement's roll stays the same whatever the density, so raising
+    // it only ever adds props and never moves or swaps the ones already there
+    const growthRoll = rng.next()
     const kind = ZONE_PROPS[placement.zone]
-    if (kind === undefined) continue
+    if (kind === undefined || growthRoll >= density) continue
     const { min, max } = kind === 'tree' ? TREE_SCALE : ROCK_SCALE
     props.push({
       kind,

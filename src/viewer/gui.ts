@@ -46,6 +46,7 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
 export function createPanel(
   view: { seed: number; compare: boolean; zones: boolean },
   params: IslandParams,
+  propParams: { density: number },
 ) {
   const gui = new GUI({ title: 'island' })
 
@@ -73,5 +74,8 @@ export function createPanel(
 
   const placement = gui.addFolder('placement')
   placement.add(view, 'zones').name('show zones')
+
+  const props = gui.addFolder('props')
+  props.add(propParams, 'density', 0, 1)
   return gui
 }
