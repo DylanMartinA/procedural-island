@@ -17,7 +17,6 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { DEFAULT_PARAMS } from '../generator/params'
 import { placeOnIsland } from '../generator/placement'
 import { scatterProps } from '../generator/props'
-import { createRng } from '../generator/random'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
 import { createPanel } from './gui'
@@ -94,11 +93,9 @@ export function startViewer() {
   function regenerate() {
     if (!view.compare) {
       const generated = regenerateIsland(island, view.seed, params)
-      // placement then props, carrying on down the island's own rng for now
-      const rng = createRng(generated.rngState)
-      const placements = placeOnIsland(generated, rng)
+      const placements = placeOnIsland(generated, view.seed)
       zoneOverlay.update(placements)
-      propsLayer.update(scatterProps(placements, rng))
+      propsLayer.update(scatterProps(placements, view.seed))
       return
     }
     grid.update(view.seed, params)

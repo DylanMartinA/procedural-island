@@ -13,9 +13,6 @@ export type IslandMesh = MeshArrays & {
   // srgb from 0 to 1, three per triangle in index order. see palette.ts
   faceColors: Float32Array
   terrain: TerrainMetadata
-  // where the island's rng left off. placement and props pick it up from here
-  // for now, with createRng(rngState)
-  rngState: number
 }
 
 export function generateIsland(
@@ -55,6 +52,5 @@ export function generateIsland(
       triangles.length,
       footprint,
     ),
-    rngState: rng.getState(),
   }
 }

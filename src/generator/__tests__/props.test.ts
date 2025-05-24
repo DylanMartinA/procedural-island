@@ -1,17 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { generateIsland } from '../island'
+import { DEFAULT_PARAMS } from '../params'
 import { placeOnIsland } from '../placement'
 import { scatterProps } from '../props'
-import { createRng } from '../random'
 
 const SEEDS = [1, 2, 3, 42, 1000]
 
-// placement then props down one rng, the same as the viewer does
-function populate(seed: number) {
-  const island = generateIsland(seed)
-  const rng = createRng(island.rngState)
-  const placements = placeOnIsland(island, rng)
-  return { placements, propSet: scatterProps(placements, rng) }
+function populate(seed: number, params = DEFAULT_PARAMS) {
+  const placements = placeOnIsland(generateIsland(seed, params), seed)
+  return { placements, propSet: scatterProps(placements, seed) }
 }
 
 describe('scatterProps', () => {
@@ -65,6 +62,32 @@ describe('scatterProps', () => {
   it('gives the same props for the same seed', () => {
     for (const seed of SEEDS) {
       expect(populate(seed).propSet).toEqual(populate(seed).propSet)
+    }
+  })
+
+  it("keeps each spot's prop when the terrain under the others changes", () => {
+    // moves the heights, and with them some of the zones, but not the outline
+    const flatter = { ...DEFAULT_PARAMS, heightNoiseAmplitude: 0.4 }
+    for (const seed of SEEDS) {
+      const before = populate(seed).propSet.props
+      const after = populate(seed, flatter).propSet.props
+      let kept = 0
+      for (const prop of after) {
+        const match = before.find(
+          ({ position, kind }) =>
+            position.x === prop.position.x &&
+            position.z === prop.position.z &&
+            kind === prop.kind,
+        )
+        if (match === undefined) continue
+        kept++
+        expect([prop.variant, prop.yaw, prop.scale]).toEqual([
+          match.variant,
+          match.yaw,
+          match.scale,
+        ])
+      }
+      expect(kept).toBeGreaterThan(0)
     }
   })
 })

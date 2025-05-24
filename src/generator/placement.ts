@@ -1,7 +1,7 @@
 import type { Point2 } from './footprint'
 import type { IslandMesh } from './island'
 import { poissonDisk } from './poisson'
-import type { Rng } from './random'
+import { createRng, RNG_STREAMS, streamSeed } from './random'
 import { classifyGround, type Zone } from './zones'
 
 // closest two placements can be, in world units. fixed rather than scaled
@@ -20,14 +20,16 @@ export type Placement = {
 
 // spots on the top for things to go, each with the kind of ground it's on.
 // kept out of generateIsland, so what sits on an island can change without
-// rebuilding it. for now the rng carries on from where the island's own draws
-// stopped, see rngState
-export function placeOnIsland(island: IslandMesh, rng: Rng): Placement[] {
+// rebuilding it. seed is the island's. its placement stream doesn't care how
+// many draws the terrain took, so params that leave the outline alone leave
+// the placements where they were
+export function placeOnIsland(island: IslandMesh, seed: number): Placement[] {
   const { positions, indices, terrain } = island
   const outline: Point2[] = []
   for (let vertex = 0; vertex < terrain.rimVertexCount; vertex++) {
     outline.push({ x: positions[vertex * 3], y: positions[vertex * 3 + 2] })
   }
+  const rng = createRng(streamSeed(seed, RNG_STREAMS.placement))
   const samples = poissonDisk(outline, rng, PLACEMENT_SPACING)
   let peak = 0
   for (const height of terrain.heights) peak = Math.max(peak, height)

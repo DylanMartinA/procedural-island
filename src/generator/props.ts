@@ -1,6 +1,6 @@
 import type { Placement, Vec3 } from './placement'
 import type { PropMesh } from './propMesh'
-import type { Rng } from './random'
+import { createRng, RNG_STREAMS, streamSeed } from './random'
 import { generateRock } from './rock'
 import { generateTree } from './tree'
 import type { Zone } from './zones'
@@ -40,7 +40,10 @@ export type PropSet = {
   props: Prop[]
 }
 
-export function scatterProps(placements: Placement[], rng: Rng): PropSet {
+// seed is the island's. on a stream of its own, so the props can be rebuilt
+// without going back through placement or the terrain
+export function scatterProps(placements: Placement[], seed: number): PropSet {
+  const rng = createRng(streamSeed(seed, RNG_STREAMS.props))
   const meshes = {
     tree: Array.from({ length: VARIANT_COUNT }, () => generateTree(rng)),
     rock: Array.from({ length: VARIANT_COUNT }, () => generateRock(rng)),
