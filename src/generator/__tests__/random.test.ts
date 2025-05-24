@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRng } from '../random'
+import { createRng, streamSeed } from '../random'
 
 function sequence(seed: number, count: number) {
   const rng = createRng(seed)
@@ -41,16 +41,6 @@ describe('createRng', () => {
   })
 })
 
-describe('getState', () => {
-  it('starts a new rng where the old one is', () => {
-    const rng = createRng(1234)
-    for (let i = 0; i < 50; i++) rng.next()
-    const resumed = createRng(rng.getState())
-    const expected = Array.from({ length: 50 }, () => rng.next())
-    expect(Array.from({ length: 50 }, () => resumed.next())).toEqual(expected)
-  })
-})
-
 describe('range', () => {
   it('stays in [min, max) and covers the span', () => {
     const rng = createRng(7)
@@ -72,5 +62,32 @@ describe('int', () => {
   it('returns min when min equals max', () => {
     const rng = createRng(7)
     for (let i = 0; i < 100; i++) expect(rng.int(4, 4)).toBe(4)
+  })
+})
+
+describe('streamSeed', () => {
+  it('gives the same seed for the same seed and stream', () => {
+    expect(streamSeed(42, 1)).toBe(streamSeed(42, 1))
+  })
+
+  it('matches pinned values', () => {
+    // a port has to land on these to put props in the same places
+    expect([streamSeed(42, 1), streamSeed(42, 2), streamSeed(0, 1)]).toEqual([
+      3856264912, 3549116748, 2462723854,
+    ])
+  })
+
+  it('spreads neighboring seeds and streams apart', () => {
+    const seeds = new Set<number>()
+    for (let seed = 0; seed < 100; seed++) {
+      for (let stream = 0; stream < 4; stream++) {
+        const derived = streamSeed(seed, stream)
+        expect(derived).toBeGreaterThanOrEqual(0)
+        expect(derived).toBeLessThanOrEqual(0xffffffff)
+        expect(Number.isInteger(derived)).toBe(true)
+        seeds.add(derived)
+      }
+    }
+    expect(seeds.size).toBe(400)
   })
 })

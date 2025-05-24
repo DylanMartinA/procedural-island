@@ -14,12 +14,15 @@ import {
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import type { IslandMesh } from '../generator/island'
 import { DEFAULT_PARAMS } from '../generator/params'
-import { placeOnIsland } from '../generator/placement'
+import { placeOnIsland, type Placement } from '../generator/placement'
+import { scatterProps } from '../generator/props'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
 import { createPanel } from './gui'
 import { createIslandMaterial, regenerateIsland } from './island'
+import { createPropsLayer } from './props'
 import { seedFromQuery, writeSeedToUrl } from './seed'
 import { createViewSwitcher, pickGridIslands } from './views'
 import { createZoneOverlay } from './zoneOverlay'
@@ -55,14 +58,23 @@ export function startViewer() {
     seed: seedFromQuery(window.location.search),
     compare: false,
     zones: false,
+    props: true,
   }
   const params = { ...DEFAULT_PARAMS }
+  const propParams = { density: 1 }
+  // kept from the last single view regenerate, which fills them in before
+  // anything reads them, so the props can be rebuilt on their own
+  let generated: IslandMesh
+  let placements: Placement[]
   // the island and whatever sits on it, bobbing and turning together. the
   // island's geometry gets filled in by the first regenerate
   const single = new Group()
   scene.add(single)
   const island = new Mesh(new BufferGeometry(), createIslandMaterial())
   single.add(island)
+  const propsLayer = createPropsLayer()
+  propsLayer.group.visible = view.props
+  single.add(propsLayer.group)
   const zoneOverlay = createZoneOverlay()
   zoneOverlay.points.visible = view.zones
   single.add(zoneOverlay.points)
@@ -70,11 +82,21 @@ export function startViewer() {
   scene.add(grid.group)
 
   // fires for the seed, the view toggle and every param alike
-  const panel = createPanel(view, params)
+  const panel = createPanel(view, params, propParams)
   panel.onChange(({ property }) => {
-    // already built along with the island, so it only needs showing
+    // already built along with the island, so these only need showing
     if (property === 'zones') {
       zoneOverlay.points.visible = view.zones
+      return
+    }
+    if (property === 'props') {
+      propsLayer.group.visible = view.props
+      return
+    }
+    // the island and its placements stay as they are. the grid has no props,
+    // and switching back to the single view rebuilds them anyway
+    if (property === 'density') {
+      if (!view.compare) rebuildProps()
       return
     }
     // so a reload or a shared link comes back to the same seed. params stay
@@ -88,14 +110,22 @@ export function startViewer() {
   // switched back to
   function regenerate() {
     if (!view.compare) {
-      const generated = regenerateIsland(island, view.seed, params)
-      zoneOverlay.update(placeOnIsland(generated))
+      generated = regenerateIsland(island, view.seed, params)
+      placements = placeOnIsland(generated, view.seed)
+      zoneOverlay.update(placements)
+      rebuildProps()
       return
     }
     grid.update(view.seed, params)
     // the grid's size changes with the params and the seeds, so it gets
     // framed again every time
     frameBox(camera, controls.target, grid.bounds)
+  }
+
+  function rebuildProps() {
+    const { density } = propParams
+    const propSet = scatterProps(generated, placements, view.seed, density)
+    propsLayer.update(propSet)
   }
 
   // the fill does most of the work. with a dark ground color and a strong key,

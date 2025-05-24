@@ -26,4 +26,14 @@ export const PALETTE = {
     rgb(176, 150, 122),
     rgb(118, 104, 96),
   ],
+  // tree trunks, and their leaves anywhere between the two greens. the
+  // leaves stay darker and bluer than the grass so a tree doesn't melt into
+  // the ground behind it
+  bark: rgb(112, 82, 60),
+  leavesDark: rgb(54, 106, 72),
+  leavesLight: rgb(92, 142, 84),
+  // rocks on the top get a shade between these per face. lighter than the
+  // underside's greys so they still read against the grass
+  rockDark: rgb(128, 122, 116),
+  rockLight: rgb(172, 166, 156),
 }

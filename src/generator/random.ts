@@ -21,12 +21,20 @@ export function createRng(seed: number) {
     return min + Math.floor(next() * (max - min + 1))
   }
 
-  // createRng(getState()) carries on from here, the same as this one would
-  function getState() {
-    return state
-  }
+  return { next, range, int }
+}
 
-  return { next, range, int, getState }
+// the seed itself drives the terrain. these steps get streams of their own,
+// so drawing more or less in one never moves what another draws
+export const RNG_STREAMS = { placement: 1, props: 2 }
+
+// murmur3's finalizer over the seed and the stream, so neighboring seeds and
+// streams start far apart in mulberry32's sequence
+export function streamSeed(seed: number, stream: number) {
+  let hash = (seed ^ Math.imul(stream, 0x9e3779b9)) >>> 0
+  hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b)
+  hash = Math.imul(hash ^ (hash >>> 13), 0xc2b2ae35)
+  return (hash ^ (hash >>> 16)) >>> 0
 }
 
 export type Rng = ReturnType<typeof createRng>

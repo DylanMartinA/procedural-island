@@ -91,7 +91,7 @@ function strataColor(depth: number, strataStarts: number[]) {
   return PALETTE.strata[stratum % last]
 }
 
-function mix(from: Rgb, to: Rgb, amount: number): Rgb {
+export function mix(from: Rgb, to: Rgb, amount: number): Rgb {
   return [
     from[0] + (to[0] - from[0]) * amount,
     from[1] + (to[1] - from[1]) * amount,
