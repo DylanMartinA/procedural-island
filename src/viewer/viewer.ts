@@ -58,6 +58,7 @@ export function startViewer() {
     seed: seedFromQuery(window.location.search),
     compare: false,
     zones: false,
+    props: true,
   }
   const params = { ...DEFAULT_PARAMS }
   const propParams = { density: 1 }
@@ -72,6 +73,7 @@ export function startViewer() {
   const island = new Mesh(new BufferGeometry(), createIslandMaterial())
   single.add(island)
   const propsLayer = createPropsLayer()
+  propsLayer.group.visible = view.props
   single.add(propsLayer.group)
   const zoneOverlay = createZoneOverlay()
   zoneOverlay.points.visible = view.zones
@@ -82,9 +84,13 @@ export function startViewer() {
   // fires for the seed, the view toggle and every param alike
   const panel = createPanel(view, params, propParams)
   panel.onChange(({ property }) => {
-    // already built along with the island, so it only needs showing
+    // already built along with the island, so these only need showing
     if (property === 'zones') {
       zoneOverlay.points.visible = view.zones
+      return
+    }
+    if (property === 'props') {
+      propsLayer.group.visible = view.props
       return
     }
     // the island and its placements stay as they are. the grid has no props,
