@@ -32,4 +32,8 @@ export const PALETTE = {
   bark: rgb(112, 82, 60),
   leavesDark: rgb(54, 106, 72),
   leavesLight: rgb(92, 142, 84),
+  // rocks on the top get a shade between these per face. lighter than the
+  // underside's greys so they still read against the grass
+  rockDark: rgb(128, 122, 116),
+  rockLight: rgb(172, 166, 156),
 }
