@@ -1,5 +1,6 @@
+import { MAX_SEED } from '../generator/random'
+
 export const DEFAULT_SEED = 42
-export const MAX_SEED = 0xffffffff
 
 // the rng turns seeds into uint32s, so anything that isn't one would quietly
 // round or wrap onto some other seed. those get the default instead

@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PARAMS, PARAM_RANGES } from '../params'
-import { createIslandRecord } from '../record'
+import {
+  createIslandRecord,
+  loadIslandRecord,
+  saveIslandRecord,
+} from '../record'
 import { GENERATOR_VERSION } from '../version'
 
 describe('createIslandRecord', () => {
@@ -22,5 +26,82 @@ describe('createIslandRecord', () => {
   it('stores the seed the rng sees', () => {
     expect(createIslandRecord(-1).seed).toBe(0xffffffff)
     expect(createIslandRecord(2 ** 32 + 5).seed).toBe(5)
+  })
+})
+
+// a saved default record with some of its fields swapped out
+function recordJson(fields: Record<string, unknown>) {
+  const saved = JSON.parse(saveIslandRecord(createIslandRecord(42)))
+  return JSON.stringify({ ...saved, ...fields })
+}
+
+function paramsJson(fields: Record<string, unknown>) {
+  return recordJson({ params: { ...DEFAULT_PARAMS, ...fields } })
+}
+
+describe('saving and loading island records', () => {
+  it('loads what was saved', () => {
+    const record = createIslandRecord(1234, {
+      ...DEFAULT_PARAMS,
+      footprintRadius: 9.5,
+      terraceSteps: 3,
+    })
+    expect(loadIslandRecord(saveIslandRecord(record))).toEqual(record)
+  })
+
+  it('clamps params that are out of range', () => {
+    const json = paramsJson({ footprintRadius: 100, undersideRingCount: 7.6 })
+    const { params } = loadIslandRecord(json)
+    expect(params.footprintRadius).toBe(PARAM_RANGES.footprintRadius.max)
+    expect(params.undersideRingCount).toBe(8)
+  })
+
+  it('rejects anything that is not a json object', () => {
+    expect(() => loadIslandRecord('{"seed": 4')).toThrow(/isn't valid json/)
+    expect(() => loadIslandRecord('')).toThrow(/isn't valid json/)
+    for (const json of ['null', '[]', '42', '"island"']) {
+      expect(() => loadIslandRecord(json), json).toThrow(
+        'island record should be a json object',
+      )
+    }
+  })
+
+  it('rejects records from another generator version', () => {
+    expect(() =>
+      loadIslandRecord(recordJson({ generatorVersion: GENERATOR_VERSION + 1 })),
+    ).toThrow(`from generator version ${GENERATOR_VERSION + 1}`)
+    expect(() =>
+      loadIslandRecord(recordJson({ generatorVersion: undefined })),
+    ).toThrow('island record has no generator version')
+    expect(() =>
+      loadIslandRecord(recordJson({ generatorVersion: '1' })),
+    ).toThrow('island record has no generator version')
+  })
+
+  it('rejects seeds the generator would not use as they are', () => {
+    for (const seed of [-1, 1.5, 2 ** 32, '42', null, undefined]) {
+      expect(
+        () => loadIslandRecord(recordJson({ seed })),
+        String(seed),
+      ).toThrow(/island record seed/)
+    }
+  })
+
+  it('rejects params that are missing, unknown or not numbers', () => {
+    expect(() => loadIslandRecord(recordJson({ params: [] }))).toThrow(
+      'island record params should be a json object',
+    )
+    expect(() =>
+      loadIslandRecord(paramsJson({ footprintRadius: undefined })),
+    ).toThrow('island record is missing param footprintRadius')
+    expect(() =>
+      loadIslandRecord(paramsJson({ footprintRadius: '6' })),
+    ).toThrow('island record param footprintRadius should be a number, not "6"')
+    expect(() => loadIslandRecord(paramsJson({ treeCount: 3 }))).toThrow(
+      'island record has an unknown param treeCount',
+    )
+    expect(() => loadIslandRecord(paramsJson({ toString: 3 }))).toThrow(
+      'island record has an unknown param toString',
+    )
   })
 })

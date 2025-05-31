@@ -1,3 +1,6 @@
+// seeds are uint32s
+export const MAX_SEED = 0xffffffff
+
 // mulberry32. Math.imul and >>> keep every step in 32-bit integer math,
 // so a Dart port just masks with 0xffffffff where JS wraps implicitly
 export function createRng(seed: number) {

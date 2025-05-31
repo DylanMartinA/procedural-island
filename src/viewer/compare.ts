@@ -9,12 +9,12 @@ import {
   type Vector2,
 } from 'three'
 import type { IslandParams } from '../generator/params'
+import { MAX_SEED } from '../generator/random'
 import {
   createIslandMaterial,
   createIslandMesh,
   regenerateIsland,
 } from './island'
-import { MAX_SEED } from './seed'
 
 // at about 5ms an island, 16 still regenerate quickly enough to drag sliders
 // at the defaults

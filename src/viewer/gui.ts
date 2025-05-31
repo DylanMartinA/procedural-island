@@ -1,6 +1,7 @@
 import GUI from 'lil-gui'
 import { PARAM_RANGES, type IslandParams } from '../generator/params'
-import { MAX_SEED, randomSeed } from './seed'
+import { MAX_SEED } from '../generator/random'
+import { randomSeed } from './seed'
 
 type Field = [key: keyof IslandParams, label: string]
 
