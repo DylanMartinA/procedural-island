@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { hashMesh } from '../hash'
+import { generateIsland } from '../island'
 import { DEFAULT_PARAMS, PARAM_RANGES } from '../params'
 import {
   createIslandRecord,
@@ -103,5 +105,24 @@ describe('saving and loading island records', () => {
     expect(() => loadIslandRecord(paramsJson({ toString: 3 }))).toThrow(
       'island record has an unknown param toString',
     )
+  })
+})
+
+describe('island record round trip', () => {
+  it('rebuilds the same island from a saved and loaded record', () => {
+    const params = {
+      ...DEFAULT_PARAMS,
+      footprintRadius: 9.5,
+      footprintIrregularity: 0.1 + 0.2,
+      footprintLobeChance: 1,
+      terraceSteps: 3,
+    }
+    for (const seed of [7, 42, 4294967295]) {
+      const original = hashMesh(generateIsland(seed, params))
+      const json = saveIslandRecord(createIslandRecord(seed, params))
+      const loaded = loadIslandRecord(json)
+      const rebuilt = hashMesh(generateIsland(loaded.seed, loaded.params))
+      expect(rebuilt, `seed ${seed}`).toBe(original)
+    }
   })
 })
