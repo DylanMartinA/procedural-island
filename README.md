@@ -65,7 +65,9 @@ with random params, every param at its min and at its max, and every terrace ste
 `npm run sweep` runs it over 1000 seeds at the defaults and 1000 with random params, along with
 the checks it can't make: the outline and every underside ring staying star-shaped, each ring
 sitting below the one above and not reaching far past it, and the top never dipping below the
-rim.
+rim. It also places and scatters props on every island, and checks that nothing is placed on a
+face steeper than its zone allows and that no prop's base floats above the ground or reaches
+out past the rim.
 
 ## Layout
 

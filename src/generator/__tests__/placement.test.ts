@@ -41,7 +41,7 @@ describe('placement zones', () => {
   }
 
   it('never put anything on a face steeper than its zone allows', () => {
-    for (let seed = 0; seed < 40; seed++) {
+    for (let seed = 0; seed < 10; seed++) {
       for (const terraceSteps of [0, 3, 6]) {
         const params = { ...DEFAULT_PARAMS, terraceSteps }
         for (const { normal, zone } of place(seed, params)) {
