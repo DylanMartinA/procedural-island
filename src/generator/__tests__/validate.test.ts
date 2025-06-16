@@ -103,9 +103,10 @@ function paramsAtEnd(end: 'min' | 'max') {
   return params
 }
 
+// smaller batches than npm run sweep, which runs 1000 seeds of each
 describe('generated islands', () => {
-  it('pass validation across 300 seeds', () => {
-    for (let seed = 0; seed < 300; seed++) {
+  it('pass validation across 50 seeds', () => {
+    for (let seed = 0; seed < 50; seed++) {
       expect(validateMesh(generateIsland(seed)), `seed ${seed}`).toEqual([])
     }
   })
@@ -122,7 +123,7 @@ describe('generated islands', () => {
   it('pass validation at every terrace step count', () => {
     const { min, max } = PARAM_RANGES.terraceSteps
     for (let terraceSteps = min + 1; terraceSteps <= max; terraceSteps++) {
-      for (let seed = 0; seed < 30; seed++) {
+      for (let seed = 0; seed < 10; seed++) {
         const params = { ...DEFAULT_PARAMS, terraceSteps }
         const problems = validateMesh(generateIsland(seed, params))
         expect(problems, `${terraceSteps} steps seed ${seed}`).toEqual([])
@@ -130,9 +131,9 @@ describe('generated islands', () => {
     }
   })
 
-  it('pass validation with random params across 300 seeds', () => {
+  it('pass validation with random params across 50 seeds', () => {
     const pick = createRng(2025)
-    for (let seed = 0; seed < 300; seed++) {
+    for (let seed = 0; seed < 50; seed++) {
       const params = randomParams(pick)
       const problems = validateMesh(generateIsland(seed, params))
       expect(problems, `seed ${seed} ${JSON.stringify(params)}`).toEqual([])

@@ -60,8 +60,12 @@ keeps them inside.
 `validateMesh` in `src/generator/validate.ts` returns a list of problems, empty when the mesh
 is fine. It checks for NaN or infinite values, collapsed triangles, edges not shared by
 exactly two triangles, neighboring triangles that disagree about which side is out, and a
-signed volume that isn't positive. The tests run it over 300 seeds at the defaults, 300 more
+signed volume that isn't positive. The tests run it over 50 seeds at the defaults, 50 more
 with random params, every param at its min and at its max, and every terrace step count.
+`npm run sweep` runs it over 1000 seeds at the defaults and 1000 with random params, along with
+the checks it can't make: the outline and every underside ring staying star-shaped, each ring
+sitting below the one above and not reaching far past it, and the top never dipping below the
+rim.
 
 ## Layout
 

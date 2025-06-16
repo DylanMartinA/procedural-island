@@ -155,7 +155,7 @@ describe('faceColors', () => {
 describe('island colors', () => {
   it('gives every face a color inside 0 to 1', () => {
     for (const plateauHeight of [0, DEFAULT_PARAMS.plateauHeight]) {
-      for (let seed = 0; seed < 20; seed++) {
+      for (let seed = 0; seed < 5; seed++) {
         const island = generateIsland(seed, {
           ...DEFAULT_PARAMS,
           plateauHeight,

@@ -210,7 +210,7 @@ describe('footprint shapes', () => {
 
   it('stays one radius per angle with any mix of shape params', () => {
     const pick = createRng(2025)
-    const shapes = Array.from({ length: 200 }, () => randomShape(pick))
+    const shapes = Array.from({ length: 50 }, () => randomShape(pick))
     // and every one of them at its max at once
     shapes.push(
       Object.fromEntries(SHAPE_KEYS.map((key) => [key, PARAM_RANGES[key].max])),

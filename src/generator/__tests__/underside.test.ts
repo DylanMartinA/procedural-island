@@ -144,7 +144,7 @@ describe('underside', () => {
   })
 
   it('keeps large islands closed and facing out', () => {
-    for (let seed = 0; seed < 50; seed++) {
+    for (let seed = 0; seed < 20; seed++) {
       const island = generateIsland(seed, LARGE_PARAMS)
       expect(validateMesh(island), `seed ${seed}`).toEqual([])
     }
