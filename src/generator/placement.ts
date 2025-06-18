@@ -7,6 +7,9 @@ import { classifyGround, type Zone } from './zones'
 // closest two placements can be, in world units. fixed rather than scaled
 // with the island, since whatever goes on them stays the same size
 const PLACEMENT_SPACING = 1
+// world units added round each triangle's bounds when it's bucketed, so
+// rounding can't leave it out of the cell of a point on its edge
+const BUCKET_PADDING = 1e-6
 
 export type Vec3 = { x: number; y: number; z: number }
 
@@ -33,9 +36,10 @@ export function placeOnIsland(island: IslandMesh, seed: number): Placement[] {
   const samples = poissonDisk(outline, rng, PLACEMENT_SPACING)
   let peak = 0
   for (const height of terrain.heights) peak = Math.max(peak, height)
+  const surface = createSurfaceLookup(island)
 
   return samples.map((sample) => {
-    const triangle = containingTriangle(island, sample)
+    const triangle = surface.triangleAt(sample)
     const corners = indices.subarray(triangle * 3, triangle * 3 + 3)
     const weights = barycentric(positions, corners, sample)
     function interpolate(values: Float32Array) {
@@ -68,37 +72,100 @@ export function placeOnIsland(island: IslandMesh, seed: number): Placement[] {
   })
 }
 
-// the top's height straight over or under a point in footprint space. past
-// the rim, the face along the rim there carries on out to it
-export function surfaceHeight(island: IslandMesh, point: Point2) {
-  const { positions, indices } = island
-  const triangle = containingTriangle(island, point)
-  const corners = indices.subarray(triangle * 3, triangle * 3 + 3)
-  const weights = barycentric(positions, corners, point)
-  return (
-    positions[corners[0] * 3 + 1] * weights[0] +
-    positions[corners[1] * 3 + 1] * weights[1] +
-    positions[corners[2] * 3 + 1] * weights[2]
+// finds things on the top surface. its triangles are bucketed into a grid
+// over its bounds, about one per cell, so a lookup only tries the few sharing
+// the point's cell. walking all of them for every lookup put props on a
+// radius 16 island at about 40ms
+export function createSurfaceLookup(island: IslandMesh) {
+  const { positions, indices, terrain } = island
+  let minX = Infinity
+  let minZ = Infinity
+  let maxX = -Infinity
+  let maxZ = -Infinity
+  for (let vertex = 0; vertex < terrain.topVertexCount; vertex++) {
+    minX = Math.min(minX, positions[vertex * 3])
+    minZ = Math.min(minZ, positions[vertex * 3 + 2])
+    maxX = Math.max(maxX, positions[vertex * 3])
+    maxZ = Math.max(maxZ, positions[vertex * 3 + 2])
+  }
+  const cellSize = Math.sqrt(
+    ((maxX - minX) * (maxZ - minZ)) / terrain.topTriangleCount,
   )
+  const columns = Math.floor((maxX - minX) / cellSize) + 1
+  const rows = Math.floor((maxZ - minZ) / cellSize) + 1
+  const cells: number[][] = Array.from({ length: columns * rows }, () => [])
+
+  function columnOf(x: number) {
+    return Math.floor((x - minX) / cellSize)
+  }
+  function rowOf(z: number) {
+    return Math.floor((z - minZ) / cellSize)
+  }
+
+  // in index order, so each cell's list comes out sorted
+  for (let triangle = 0; triangle < terrain.topTriangleCount; triangle++) {
+    const corners = [...indices.subarray(triangle * 3, triangle * 3 + 3)]
+    const xs = corners.map((corner) => positions[corner * 3])
+    const zs = corners.map((corner) => positions[corner * 3 + 2])
+    const firstColumn = Math.max(columnOf(Math.min(...xs) - BUCKET_PADDING), 0)
+    const lastColumn = Math.min(
+      columnOf(Math.max(...xs) + BUCKET_PADDING),
+      columns - 1,
+    )
+    const firstRow = Math.max(rowOf(Math.min(...zs) - BUCKET_PADDING), 0)
+    const lastRow = Math.min(rowOf(Math.max(...zs) + BUCKET_PADDING), rows - 1)
+    for (let row = firstRow; row <= lastRow; row++) {
+      for (let column = firstColumn; column <= lastColumn; column++) {
+        cells[row * columns + column].push(triangle)
+      }
+    }
+  }
+
+  function smallestWeight(triangle: number, point: Point2) {
+    const corners = indices.subarray(triangle * 3, triangle * 3 + 3)
+    return Math.min(...barycentric(positions, corners, point))
+  }
+
+  // the first top triangle in index order the point is inside, the same one
+  // walking all of them finds. a point off the top, or a hair outside it on
+  // an edge, still walks them all for the one it's least far outside
+  function triangleAt(point: Point2) {
+    const column = columnOf(point.x)
+    const row = rowOf(point.y)
+    if (column >= 0 && column < columns && row >= 0 && row < rows) {
+      for (const triangle of cells[row * columns + column]) {
+        if (smallestWeight(triangle, point) >= 0) return triangle
+      }
+    }
+    let best = 0
+    let bestWeight = -Infinity
+    for (let triangle = 0; triangle < terrain.topTriangleCount; triangle++) {
+      const smallest = smallestWeight(triangle, point)
+      if (smallest <= bestWeight) continue
+      best = triangle
+      bestWeight = smallest
+      if (smallest >= 0) break
+    }
+    return best
+  }
+
+  // the top's height straight over or under a point in footprint space. past
+  // the rim, the face along the rim there carries on out to it
+  function heightAt(point: Point2) {
+    const triangle = triangleAt(point)
+    const corners = indices.subarray(triangle * 3, triangle * 3 + 3)
+    const weights = barycentric(positions, corners, point)
+    return (
+      positions[corners[0] * 3 + 1] * weights[0] +
+      positions[corners[1] * 3 + 1] * weights[1] +
+      positions[corners[2] * 3 + 1] * weights[2]
+    )
+  }
+
+  return { triangleAt, heightAt }
 }
 
-// the top triangle the point is furthest inside, by its smallest barycentric
-// weight. a point right on an edge can come out a hair outside both triangles
-// there, and this still settles on one of them
-function containingTriangle(island: IslandMesh, point: Point2) {
-  const { positions, indices, terrain } = island
-  let best = 0
-  let bestWeight = -Infinity
-  for (let triangle = 0; triangle < terrain.topTriangleCount; triangle++) {
-    const corners = indices.subarray(triangle * 3, triangle * 3 + 3)
-    const smallest = Math.min(...barycentric(positions, corners, point))
-    if (smallest <= bestWeight) continue
-    best = triangle
-    bestWeight = smallest
-    if (smallest >= 0) break
-  }
-  return best
-}
+export type SurfaceLookup = ReturnType<typeof createSurfaceLookup>
 
 // each corner's weight is the share of the triangle's area across from it, in
 // footprint space

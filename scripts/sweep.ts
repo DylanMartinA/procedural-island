@@ -191,7 +191,7 @@ function placeBaseCorner(x: number, z: number, prop: Prop) {
 }
 
 // the top's height under a point, or undefined off the top. its own search,
-// rather than placement.ts's surfaceHeight, which reaches past the rim
+// rather than placement.ts's heightAt, which reaches past the rim
 function groundUnder(island: IslandMesh, x: number, z: number) {
   const { positions, indices, terrain } = island
   for (let start = 0; start < terrain.topTriangleCount * 3; start += 3) {

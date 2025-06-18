@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { generateIsland } from '../island'
+import type { Point2 } from '../footprint'
+import { generateIsland, type IslandMesh } from '../island'
 import { DEFAULT_PARAMS, type IslandParams } from '../params'
-import { placeOnIsland } from '../placement'
+import { createSurfaceLookup, placeOnIsland } from '../placement'
+import { createRng } from '../random'
 import { ZONE_LIMITS, type Zone } from '../zones'
 
 const SEEDS = [1, 2, 3, 42, 1000]
@@ -71,6 +73,54 @@ describe('placement stream', () => {
         expect(moved.map(({ position }) => [position.x, position.z])).toEqual(
           spots,
         )
+      }
+    }
+  })
+})
+
+// the first top triangle in index order with no negative weight, or failing
+// that the one with the largest smallest weight
+function walkAllTriangles(island: IslandMesh, point: Point2) {
+  const { positions, indices, terrain } = island
+  let best = 0
+  let bestWeight = -Infinity
+  for (let triangle = 0; triangle < terrain.topTriangleCount; triangle++) {
+    const [aX, aZ, bX, bZ, cX, cZ] = [0, 1, 2].flatMap((corner) => {
+      const vertex = indices[triangle * 3 + corner] * 3
+      return [positions[vertex] - point.x, positions[vertex + 2] - point.y]
+    })
+    const weights = [bX * cZ - bZ * cX, cX * aZ - cZ * aX, aX * bZ - aZ * bX]
+    const area = weights[0] + weights[1] + weights[2]
+    const smallest = Math.min(...weights.map((weight) => weight / area))
+    if (smallest <= bestWeight) continue
+    best = triangle
+    bestWeight = smallest
+    if (smallest >= 0) break
+  }
+  return best
+}
+
+describe('surface lookup', () => {
+  it('finds the same triangle as walking all of them', () => {
+    for (const seed of SEEDS) {
+      const island = generateIsland(seed, {
+        ...DEFAULT_PARAMS,
+        footprintRadius: 12,
+      })
+      const surface = createSurfaceLookup(island)
+      const { positions, terrain } = island
+      const pick = createRng(seed)
+      const points: Point2[] = []
+      // on and off the island
+      for (let index = 0; index < 300; index++) {
+        points.push({ x: pick.range(-24, 24), y: pick.range(-24, 24) })
+      }
+      // right on vertices, where several triangles tie
+      for (let vertex = 0; vertex < terrain.topVertexCount; vertex += 7) {
+        points.push({ x: positions[vertex * 3], y: positions[vertex * 3 + 2] })
+      }
+      for (const point of points) {
+        expect(surface.triangleAt(point)).toBe(walkAllTriangles(island, point))
       }
     }
   })

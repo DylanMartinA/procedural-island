@@ -1,5 +1,10 @@
 import type { IslandMesh } from './island'
-import { surfaceHeight, type Placement, type Vec3 } from './placement'
+import {
+  createSurfaceLookup,
+  type Placement,
+  type SurfaceLookup,
+  type Vec3,
+} from './placement'
 import type { PropMesh } from './propMesh'
 import { createRng, RNG_STREAMS, streamSeed } from './random'
 import { generateRock } from './rock'
@@ -55,6 +60,7 @@ export function scatterProps(
   density: number,
 ): PropSet {
   const rng = createRng(streamSeed(seed, RNG_STREAMS.props))
+  const surface = createSurfaceLookup(island)
   const meshes = {
     tree: Array.from({ length: VARIANT_COUNT }, () => generateTree(rng)),
     rock: Array.from({ length: VARIANT_COUNT }, () => generateRock(rng)),
@@ -84,7 +90,7 @@ export function scatterProps(
       yaw,
       scale: min + scaleRoll * (max - min),
     }
-    const sink = sinkDepth(island, prop, bases[kind][variant])
+    const sink = sinkDepth(surface, prop, bases[kind][variant])
     props.push({
       ...prop,
       position: { ...prop.position, y: prop.position.y - sink },
@@ -109,11 +115,11 @@ function baseCorners(mesh: PropMesh) {
 // the next falls away, ends up with an edge in the air. at the defaults that
 // was up to about 0.08 under trees and 0.3 under rocks. sinking by the worst
 // gap under any base corner puts the whole edge on or under the ground
-function sinkDepth(island: IslandMesh, prop: Prop, base: Vec3[]) {
+function sinkDepth(surface: SurfaceLookup, prop: Prop, base: Vec3[]) {
   let sink = 0
   for (const corner of base) {
     const offset = orient(corner, prop)
-    const ground = surfaceHeight(island, {
+    const ground = surface.heightAt({
       x: prop.position.x + offset.x,
       y: prop.position.z + offset.z,
     })
