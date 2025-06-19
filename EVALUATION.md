@@ -128,6 +128,108 @@ The props are one instanced mesh per variant, so an island with its props is at 
 calls. The production build is 624 KB of JavaScript, 157 KB gzipped, almost all of it
 three.js.
 
+## Mobile integration
+
+Elaris is leaning toward Flutter. Nothing below has been tried on a device yet.
+
+### Against a mobile budget
+
+As a working rule of thumb rather than anything measured here, one scene on a mid-range phone
+can afford around 100,000 triangles and under 100 draw calls a frame. Against that, from the
+benchmark medians:
+
+| scene                                    | triangles | draw calls | prop instances |
+| ---------------------------------------- | --------- | ---------- | -------------- |
+| one island at the defaults, full density | 3,900     | 7          | 47             |
+| one radius 16 island, full density       | 24,200    | 7          | 490            |
+| the densest settings, full density       | 40,800    | 7          | 630            |
+| ten default islands, like a friends view | 39,000    | 70         | 470            |
+| the compare grid, 16 islands, no props   | 34,000    | 16         | 0              |
+
+Even the extremes stay under half the triangle budget. Prop meshes are made per island, so
+islands can't share their instanced draws, and draw calls are what would run out first in a
+view with a lot of islands. Merging an island's props into one mesh per kind would cut that to
+3 per island.
+
+Generation runs once when an island loads, and again for the props only when the density
+changes, not per frame. A phone runs JavaScript several times slower than an M4, so expect
+tens of milliseconds at the defaults, which is fine at load time. The densest settings would
+reach the better part of a second, so either keep production params near the defaults or
+generate off the UI thread (a web worker, or a Dart isolate).
+
+### Route 1: the Three.js viewer in a WebView
+
+Load the built viewer into a WebView in the Flutter app (the `webview_flutter` plugin, which
+wraps WKWebView on iOS and the Chromium-based Android System WebView), and talk to it over a
+JavaScript channel: the app sends the island record and the tree density in, and the page
+sends taps back.
+
+- Everything that exists is reused as it is. The generator already gives identical meshes in
+  JavaScriptCore, the engine behind WKWebView, and in V8, the engine behind Android's
+  WebView, and both WebViews have WebGL 2.
+- The viewer would need an embed mode without the params panel, the stats panel or the
+  compare grid, and with the camera limited to what the app wants.
+- A WebView costs startup time and memory on top of Flutter, and putting Flutter widgets over
+  it or passing gestures between the two has known rough edges, especially on Android. How
+  much of that shows here is unknown until it's tried.
+- Loading a Vite build from the app's own assets may need a single-file build or a local
+  asset handler, since module scripts don't always load from file URLs. Untested.
+- The app and the page each keep their own state, so the island record needs to stay owned
+  by the app and be handed to the page, not the other way round.
+
+### Route 2: porting the generator to Dart
+
+`src/generator/` has no dependencies and no DOM or Three.js access, about 1900 lines of code
+without comments, and its output is typed arrays that map straight onto `Float32List` and
+`Uint32List`.
+
+- **The rng.** mulberry32 and the stream seeding are all 32-bit integer math. On native Dart,
+  where ints are 64 bits, keep every value a non-negative int below 2^32 and mask with
+  `0xffffffff` after each add and multiply. `Math.imul`'s result is the low 32 bits of the
+  product, which a 64-bit multiply keeps intact. Dart compiled to JavaScript would need a
+  different approach, but Flutter on a phone is native.
+- **Rounding.** Use `floor(x + 0.5)` wherever the JS rounds a value that can be negative,
+  since Dart's `round` takes halves away from zero. The hash already does this, and the
+  terraces only ever round heights of 0 or more, where the two agree.
+- **Iteration order.** The triangulation and the edge flips walk Maps and Sets in insertion
+  order, and the order decides which triangles come out. Dart's default `Map` and `Set` are
+  insertion ordered too and must stay that way. The generator doesn't sort anything, so
+  Dart's sort not being stable never comes up.
+- **Math functions.** `sqrt` is exactly rounded everywhere. `sin`, `cos` and `acos` come
+  from the platform and can differ in the last bit, as they already do between
+  JavaScriptCore and V8. That's what the rounding in the hash allows for.
+- **Conformance.** Port `hashMesh` first and check it gives `29530b58` for the tetrahedron in
+  its tests, then check the 25 golden islands. Placements and props aren't hashed yet, so a
+  hash covering them, rounded the same way, should come before they're ported.
+
+The generator is the smaller half of this route. Drawing the result in Flutter is the open
+question, and the options are uncertain:
+
+- **flutter_scene**, the Flutter team's 3D package built on Flutter GPU and Impeller. It was
+  experimental and needed a non-stable Flutter channel when last checked. Whether it's ready
+  to ship, and whether it does custom vertex colors and instancing, needs checking.
+- **Flutter GPU** directly, the lower level API under it. Also experimental, and more work.
+- **Community ports of three.js to Dart** (`three_js`, and the older `three_dart`). How well
+  they're maintained, and how they perform on phones, is unknown.
+- **Filament through thermion.** Mostly aimed at glTF models. Whether it takes generated
+  geometry directly is unclear.
+- **Native views** (SceneKit or RealityKit on iOS, Filament or SceneView on Android) behind
+  platform views. Known to work, but two renderers to build and keep in step.
+- **Flutter's own `Canvas.drawVertices`**, projecting on the CPU and sorting back to front.
+  No depth buffer, so props would sort wrongly against the ground at times. Probably enough
+  for the island alone at around 2000 triangles, but untested.
+
+Most of these load glTF, so writing the island and its props out as an in-memory glTF file
+would keep the generator independent of whichever renderer wins. That isn't built yet.
+
+### Which first
+
+The WebView reuses code that's already tested, including on the engine iOS uses, so it's the
+quicker way to get islands into the app and measured on real phones. The Dart port is the
+cleaner long-term setup, but it hinges on a Flutter 3D option that's still uncertain, and the
+golden hashes make it checkable whenever it happens. Both routes keep the same island record,
+so starting with one doesn't block the other.
+
 ## Limits of the approach
 
 - **Shapes.** The outline is one radius per angle around the center, so there are no bays
