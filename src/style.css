@@ -12,3 +12,20 @@ body {
   width: 100%;
   height: 100%;
 }
+
+.stats {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  margin: 0;
+  padding: 6px 8px;
+  border-radius: 4px;
+  /* lil-gui's panel colors and size */
+  background: rgba(31, 31, 31, 0.85);
+  color: #ebebeb;
+  font:
+    11px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+  pointer-events: none;
+}

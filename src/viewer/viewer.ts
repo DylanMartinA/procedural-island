@@ -14,16 +14,17 @@ import {
   WebGLRenderer,
 } from 'three'
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
-import type { IslandMesh } from '../generator/island'
+import { generateIsland, type IslandMesh } from '../generator/island'
 import { DEFAULT_PARAMS } from '../generator/params'
 import { placeOnIsland, type Placement } from '../generator/placement'
 import { scatterProps } from '../generator/props'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
 import { createPanel } from './gui'
-import { createIslandMaterial, regenerateIsland } from './island'
+import { createIslandMaterial, replaceIslandGeometry } from './island'
 import { createPropsLayer } from './props'
 import { seedFromQuery, writeSeedToUrl } from './seed'
+import { createStatsPanel } from './stats'
 import { createViewSwitcher, pickGridIslands } from './views'
 import { createZoneOverlay } from './zoneOverlay'
 
@@ -66,6 +67,8 @@ export function startViewer() {
   // anything reads them, so the props can be rebuilt on their own
   let generated: IslandMesh
   let placements: Placement[]
+  let terrainTime: number
+  let placementTime: number
   // the island and whatever sits on it, bobbing and turning together. the
   // island's geometry gets filled in by the first regenerate
   const single = new Group()
@@ -80,6 +83,7 @@ export function startViewer() {
   single.add(zoneOverlay.points)
   const grid = createCompareGrid()
   scene.add(grid.group)
+  const statsPanel = createStatsPanel()
 
   // fires for the seed, the view toggle and every param alike
   const panel = createPanel(view, params, propParams)
@@ -110,12 +114,18 @@ export function startViewer() {
   // switched back to
   function regenerate() {
     if (!view.compare) {
-      generated = regenerateIsland(island, view.seed, params)
+      const started = performance.now()
+      generated = generateIsland(view.seed, params)
+      const islandDone = performance.now()
       placements = placeOnIsland(generated, view.seed)
+      terrainTime = islandDone - started
+      placementTime = performance.now() - islandDone
+      replaceIslandGeometry(island, generated)
       zoneOverlay.update(placements)
       rebuildProps()
       return
     }
+    statsPanel.hide()
     grid.update(view.seed, params)
     // the grid's size changes with the params and the seeds, so it gets
     // framed again every time
@@ -124,8 +134,15 @@ export function startViewer() {
 
   function rebuildProps() {
     const { density } = propParams
+    const started = performance.now()
     const propSet = scatterProps(generated, placements, view.seed, density)
+    const propsTime = performance.now() - started
     propsLayer.update(propSet)
+    statsPanel.show(generated, propSet, {
+      terrain: terrainTime,
+      placement: placementTime,
+      props: propsTime,
+    })
   }
 
   // the fill does most of the work. with a dark ground color and a strong key,

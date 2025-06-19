@@ -6,7 +6,7 @@ import {
   MeshStandardMaterial,
   SRGBColorSpace,
 } from 'three'
-import { generateIsland } from '../generator/island'
+import { generateIsland, type IslandMesh } from '../generator/island'
 import type { MeshArrays } from '../generator/mesh'
 import type { IslandParams } from '../generator/params'
 
@@ -24,18 +24,19 @@ export function createIslandMesh(
   return new Mesh(faceColoredGeometry(generateIsland(seed, params)), material)
 }
 
-// the material stays, only the geometry is rebuilt. the old one's buffers sit
-// on the gpu until disposed, and a slider drag regenerates on every tick.
-// hands back what was generated, for anything that goes on top of it
 export function regenerateIsland(
   island: Mesh,
   seed: number,
   params: IslandParams,
 ) {
-  const generated = generateIsland(seed, params)
+  replaceIslandGeometry(island, generateIsland(seed, params))
+}
+
+// the material stays, only the geometry is rebuilt. the old one's buffers sit
+// on the gpu until disposed, and a slider drag regenerates on every tick
+export function replaceIslandGeometry(island: Mesh, generated: IslandMesh) {
   island.geometry.dispose()
   island.geometry = faceColoredGeometry(generated)
-  return generated
 }
 
 // for anything the generator builds with a color per face, props included
