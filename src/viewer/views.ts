@@ -21,7 +21,7 @@ type Stage = {
   controls: OrbitControls
   fog: FogExp2
   // everything that only shows in the single view
-  single: Object3D[]
+  single: Object3D
   grid: CompareGrid
 }
 
@@ -32,7 +32,7 @@ export function createViewSwitcher(stage: Stage) {
   const singleCamera = { position: new Vector3(), target: new Vector3() }
 
   return function switchView(compare: boolean) {
-    for (const object of single) object.visible = !compare
+    single.visible = !compare
     if (!compare) grid.clear()
     // at the grid camera's distance the fog washes out the back rows
     scene.fog = compare ? null : fog

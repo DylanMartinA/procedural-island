@@ -4,7 +4,6 @@ import {
   CanvasTexture,
   DirectionalLight,
   FogExp2,
-  GridHelper,
   Group,
   HemisphereLight,
   Mesh,
@@ -52,8 +51,6 @@ export function startViewer() {
   scene.background = skyGradient()
   const fog = new FogExp2(FOG_COLOR, FOG_DENSITY)
   scene.fog = fog
-  const ground = new GridHelper(20, 20)
-  scene.add(ground)
 
   const view = {
     seed: seedFromQuery(window.location.search),
@@ -162,14 +159,12 @@ export function startViewer() {
   const controls = new OrbitControls(camera, canvas)
   controls.enableDamping = true
 
-  // the ground grid goes too, or it would just sit in the gap between the
-  // middle islands of the compare grid
   const switchView = createViewSwitcher({
     scene,
     camera,
     controls,
     fog,
-    single: [single, ground],
+    single,
     grid,
   })
 
