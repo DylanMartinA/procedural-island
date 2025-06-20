@@ -7,7 +7,7 @@ import { GENERATOR_VERSION } from '../version'
 // these hashes only ever change together with a GENERATOR_VERSION bump, and
 // HASHED_AT_VERSION moves along with it. one failing without a bump means
 // stored islands would rebuild differently
-const HASHED_AT_VERSION = 1
+const HASHED_AT_VERSION = 2
 
 // written out rather than taken from DEFAULT_PARAMS, which can change without
 // a bump since a stored record keeps its own params

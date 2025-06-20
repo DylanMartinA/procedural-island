@@ -151,8 +151,9 @@ describe('underside', () => {
   })
 
   it('steps the rings down, with short ledges every two rings', () => {
+    const params = { ...DEFAULT_PARAMS, undersideRingCount: 8 }
     for (const seed of SEEDS) {
-      const { underside } = buildIsland(seed)
+      const { underside } = buildIsland(seed, params)
       const levels = [0, ...underside.depths]
       const gaps = levels.slice(1).map((depth, index) => depth - levels[index])
       // between rings 2 and 3, 4 and 5, 6 and 7. the rim's gap is the first

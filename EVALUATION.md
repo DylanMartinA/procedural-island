@@ -2,7 +2,7 @@
 
 How the prototype holds up against the brief's success criteria: whether islands stay valid
 across seeds, whether a seed rebuilds the same island, whether islands look like one set, how
-fast generation is, and where the approach runs out. Everything here is for generator version 1.
+fast generation is, and where the approach runs out. Everything here is for generator version 2.
 
 ## Validity across seeds
 
@@ -20,8 +20,8 @@ validator can't make:
 
 | batch         | failing | island triangles | props over all islands | time  |
 | ------------- | ------- | ---------------- | ---------------------- | ----- |
-| defaults      | 0       | 1768 to 2480     | 45,625                 | 6.9 s |
-| random params | 0       | 296 to 10,486    | 116,502                | 7.6 s |
+| defaults      | 0       | 2280 to 2992     | 52,680                 | 7.1 s |
+| random params | 0       | 296 to 10,486    | 125,918                | 7.7 s |
 
 The unit tests keep smaller batches of the same checks (50 seeds at the defaults, 50 with
 random params, every param at its min and at its max, every terrace step count), so `npm test`
@@ -35,7 +35,7 @@ the same axis, is what stands in for that.
 
 All randomness comes from one seeded mulberry32 rng. Placement and props each draw from a
 stream of their own, seeded from the island's seed, so changing the terrain params leaves
-placements where they were wherever the outline doesn't move, and changing prop density never
+placements where they were wherever the outline doesn't move, and changing tree density never
 moves the props already there.
 
 `GENERATOR_VERSION` covers everything built from a seed and params: the island, its
@@ -81,11 +81,11 @@ Looked at by eye over seeds 0 to 11 at the defaults, with props:
   params rather than something drawn per seed, so at the defaults every island is about the
   same size, and the undersides, all the same taper, look much alike from the side. Islands
   of one generator version look like siblings.
-- At the default 8 underside rings there are four strata, so only four of the palette's six
-  strata colors ever show.
+- The default 12 underside rings make six strata, one for each of the palette's strata
+  colors.
 
 A top point spacing of 0.1 of the radius, against the default 0.08, looked almost the same at
-the viewer's camera distance and would save about 16% of the island's triangles. The
+the viewer's camera distance and would save about 13% of the island's triangles. The
 benchmark below shows the island's triangle count isn't a cost worth saving, so the spacing
 stayed where it was.
 
@@ -101,11 +101,11 @@ max.
 
 | preset   | terrain ms           | placement ms    | props ms        | island triangles      | props           | prop triangles        |
 | -------- | -------------------- | --------------- | --------------- | --------------------- | --------------- | --------------------- |
-| defaults | 4.1 / 5.5 / 6.0      | 0.8 / 0.9 / 1.0 | 0.4 / 0.6 / 0.6 | 2098 / 2318 / 2332    | 47 / 65 / 69    | 1824 / 2638 / 2728    |
-| large    | 4.0 / 5.4 / 5.7      | 3.8 / 4.7 / 4.8 | 1.1 / 1.4 / 1.4 | 2106 / 2328 / 2342    | 493 / 615 / 617 | 22094 / 27818 / 28368 |
-| all min  | 30.8 / 33.4 / 45.5   | 0.8 / 1.0 / 1.0 | 0.8 / 1.0 / 1.1 | 3178 / 3192 / 3196    | 4 / 5 / 6       | 148 / 228 / 246       |
-| all max  | 2.2 / 2.4 / 4.3      | 7.3 / 8.4 / 8.8 | 0.3 / 0.6 / 1.0 | 8462 / 8484 / 8486    | 86 / 231 / 333  | 3354 / 8872 / 16108   |
-| densest  | 84.0 / 111.5 / 123.2 | 7.4 / 9.1 / 9.3 | 2.5 / 3.0 / 3.4 | 13368 / 14098 / 14606 | 630 / 729 / 771 | 27444 / 32238 / 34508 |
+| defaults | 4.2 / 5.9 / 6.1      | 0.8 / 1.0 / 1.1 | 0.4 / 0.5 / 0.6 | 2610 / 2830 / 2844    | 53 / 71 / 76    | 2214 / 2924 / 3092    |
+| large    | 4.3 / 5.7 / 8.0      | 3.9 / 4.9 / 5.9 | 1.1 / 1.5 / 2.0 | 2618 / 2840 / 2854    | 495 / 618 / 619 | 22428 / 28108 / 28712 |
+| all min  | 31.3 / 38.6 / 49.7   | 0.9 / 1.1 / 1.6 | 0.9 / 1.1 / 2.2 | 3178 / 3192 / 3196    | 4 / 5 / 6       | 148 / 228 / 246       |
+| all max  | 2.3 / 3.3 / 4.8      | 7.2 / 8.5 / 9.3 | 0.4 / 0.7 / 1.8 | 8462 / 8484 / 8486    | 98 / 242 / 367  | 3828 / 10016 / 18180  |
+| densest  | 84.9 / 111.7 / 127.3 | 7.5 / 9.0 / 9.5 | 2.5 / 3.0 / 3.0 | 13368 / 14098 / 14606 | 641 / 743 / 790 | 28752 / 33642 / 35944 |
 
 Large is the defaults at radius 16. Densest is radius 16, stretched and lobed as far as the
 ranges go, with 128 outline points, a point spacing of 0.04 and 32 underside rings.
@@ -119,11 +119,11 @@ ranges go, with 128 outline points, a point spacing of 0.04 and 32 underside rin
   large island at about 40 ms and on the densest at about 250 ms. They now go through a grid
   over the top's triangles and land on exactly the same triangles as before.
 - Prop count follows the island's area, since placements are a fixed world unit apart. A
-  radius 16 island at full density carries about 500 props and 22,000 prop triangles, ten
-  times the island itself.
+  radius 16 island at full density carries about 500 props and 22,000 prop triangles, more
+  than eight times the island itself.
 
 The viewer gives every face its own three vertices so the face colors don't blend, so a
-default island is about 6300 vertices and 230 KB of positions, normals and colors on the GPU.
+default island is about 7800 vertices and 280 KB of positions, normals and colors on the GPU.
 The props are one instanced mesh per variant, so an island with its props is at most 7 draw
 calls. The production build is 624 KB of JavaScript, 157 KB gzipped, almost all of it
 three.js.
@@ -140,18 +140,18 @@ benchmark medians:
 
 | scene                                    | triangles | draw calls | prop instances |
 | ---------------------------------------- | --------- | ---------- | -------------- |
-| one island at the defaults, full density | 3,900     | 7          | 47             |
-| one radius 16 island, full density       | 24,200    | 7          | 490            |
-| the densest settings, full density       | 40,800    | 7          | 630            |
-| ten default islands, like a friends view | 39,000    | 70         | 470            |
-| the compare grid, 16 islands, no props   | 34,000    | 16         | 0              |
+| one island at the defaults, full density | 4,800     | 7          | 53             |
+| one radius 16 island, full density       | 25,000    | 7          | 495            |
+| the densest settings, full density       | 42,100    | 7          | 641            |
+| ten default islands, like a friends view | 48,200    | 70         | 530            |
+| the compare grid, 16 islands, no props   | 41,800    | 16         | 0              |
 
 Even the extremes stay under half the triangle budget. Prop meshes are made per island, so
 islands can't share their instanced draws, and draw calls are what would run out first in a
 view with a lot of islands. Merging an island's props into one mesh per kind would cut that to
 3 per island.
 
-Generation runs once when an island loads, and again for the props only when the density
+Generation runs once when an island loads, and again for the props only when the tree density
 changes, not per frame. A phone runs JavaScript several times slower than an M4, so expect
 tens of milliseconds at the defaults, which is fine at load time. The densest settings would
 reach the better part of a second, so either keep production params near the defaults or
@@ -217,7 +217,7 @@ question, and the options are uncertain:
   platform views. Known to work, but two renderers to build and keep in step.
 - **Flutter's own `Canvas.drawVertices`**, projecting on the CPU and sorting back to front.
   No depth buffer, so props would sort wrongly against the ground at times. Probably enough
-  for the island alone at around 2000 triangles, but untested.
+  for the island alone at around 2600 triangles, but untested.
 
 Most of these load glTF, so writing the island and its props out as an in-memory glTF file
 would keep the generator independent of whichever renderer wins. That isn't built yet.

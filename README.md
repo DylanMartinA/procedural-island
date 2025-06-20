@@ -50,7 +50,7 @@ vertex), `indices` as a `Uint32Array` (three per triangle, counter-clockwise see
 outside), and `faceColors` as a `Float32Array` with one sRGB color from 0 to 1 per triangle,
 in index order. The colors are per face, so a renderer has to give each face its own corners,
 or they'll blend across shared vertices. At the defaults, the first 1000 seeds come out between
-1768 and 2480 triangles. Seed 42 has 1004 vertices and 2004 triangles.
+2280 and 2992 triangles. Seed 42 has 1260 vertices and 2516 triangles.
 
 The params are in `src/generator/params.ts`: the footprint's size and shape, the top's point
 spacing, heights, noise and terraces, and the underside's ring count, depth and noise.

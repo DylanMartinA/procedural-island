@@ -49,15 +49,15 @@ export type PropSet = {
 }
 
 // seed is the island's. on a stream of its own, so the props can be rebuilt
-// without going back through placement or the terrain. density runs from 0,
-// nothing at all, to 1, a prop on every placement whose zone takes one. it's
-// the hook for the barren to lush progression in Elaris: an island would start
-// low and climb as its owner recycles
+// without going back through placement or the terrain. treeDensity runs from
+// 0, no trees at all, to 1, a tree on every open placement. it's the hook for
+// the barren to lush progression in Elaris: an island would start low and
+// climb as its owner recycles. every rocky placement gets a rock regardless
 export function scatterProps(
   island: IslandMesh,
   placements: Placement[],
   seed: number,
-  density: number,
+  treeDensity: number,
 ): PropSet {
   const rng = createRng(streamSeed(seed, RNG_STREAMS.props))
   const surface = createSurfaceLookup(island)
@@ -77,10 +77,12 @@ export function scatterProps(
     const yaw = rng.range(0, Math.PI * 2)
     const scaleRoll = rng.next()
     // each placement's roll stays the same whatever the density, so raising
-    // it only ever adds props and never moves or swaps the ones already there
+    // it only ever adds trees and never moves or swaps the ones already there
     const growthRoll = rng.next()
     const kind = ZONE_PROPS[placement.zone]
-    if (kind === undefined || growthRoll >= density) continue
+    if (kind === undefined) continue
+    // rocks don't grow, so a barren island still has them
+    if (kind === 'tree' && growthRoll >= treeDensity) continue
     const { min, max } = kind === 'tree' ? TREE_SCALE : ROCK_SCALE
     const prop = {
       kind,

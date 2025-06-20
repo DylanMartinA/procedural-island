@@ -59,7 +59,7 @@ export function startViewer() {
     props: true,
   }
   const params = { ...DEFAULT_PARAMS }
-  const propParams = { density: 1 }
+  const propParams = { treeDensity: 1 }
   // kept from the last single view regenerate, which fills them in before
   // anything reads them, so the props can be rebuilt on their own
   let generated: IslandMesh
@@ -96,7 +96,7 @@ export function startViewer() {
     }
     // the island and its placements stay as they are. the grid has no props,
     // and switching back to the single view rebuilds them anyway
-    if (property === 'density') {
+    if (property === 'treeDensity') {
       if (!view.compare) rebuildProps()
       return
     }
@@ -130,9 +130,9 @@ export function startViewer() {
   }
 
   function rebuildProps() {
-    const { density } = propParams
+    const { treeDensity } = propParams
     const started = performance.now()
-    const propSet = scatterProps(generated, placements, view.seed, density)
+    const propSet = scatterProps(generated, placements, view.seed, treeDensity)
     const propsTime = performance.now() - started
     propsLayer.update(propSet)
     statsPanel.show(generated, propSet, {

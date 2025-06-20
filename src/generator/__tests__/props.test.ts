@@ -6,10 +6,10 @@ import { scatterProps, type Prop } from '../props'
 
 const SEEDS = [1, 2, 3, 42, 1000]
 
-function populate(seed: number, params = DEFAULT_PARAMS, density = 1) {
+function populate(seed: number, params = DEFAULT_PARAMS, treeDensity = 1) {
   const island = generateIsland(seed, params)
   const placements = placeOnIsland(island, seed)
-  const propSet = scatterProps(island, placements, seed, density)
+  const propSet = scatterProps(island, placements, seed, treeDensity)
   return { island, placements, propSet }
 }
 
@@ -186,19 +186,33 @@ describe('scatterProps', () => {
     }
   })
 
-  it('puts nothing down at no density', () => {
+  it('still puts a rock on every rocky placement at no tree density', () => {
     for (const seed of SEEDS) {
-      expect(populate(seed, DEFAULT_PARAMS, 0).propSet.props).toEqual([])
+      const { placements, propSet } = populate(seed, DEFAULT_PARAMS, 0)
+      const rocky = placements.filter((placement) => placement.zone === 'rocky')
+      expect(rocky.length).toBeGreaterThan(0)
+      expect(propSet.props.map((prop) => prop.kind)).toEqual(
+        rocky.map(() => 'rock'),
+      )
     }
   })
 
-  it('only adds props as the density goes up', () => {
+  it('only adds trees as the tree density goes up', () => {
+    function ofKind(props: Prop[], kind: Prop['kind']) {
+      return props.filter((prop) => prop.kind === kind)
+    }
     for (const seed of SEEDS) {
       const sparse = populate(seed, DEFAULT_PARAMS, 0.3).propSet.props
       const denser = populate(seed, DEFAULT_PARAMS, 0.6).propSet.props
       const full = populate(seed, DEFAULT_PARAMS, 1).propSet.props
-      expect(sparse.length).toBeLessThan(denser.length)
-      expect(denser.length).toBeLessThan(full.length)
+      expect(ofKind(sparse, 'tree').length).toBeLessThan(
+        ofKind(denser, 'tree').length,
+      )
+      expect(ofKind(denser, 'tree').length).toBeLessThan(
+        ofKind(full, 'tree').length,
+      )
+      expect(ofKind(sparse, 'rock')).toEqual(ofKind(full, 'rock'))
+      expect(ofKind(denser, 'rock')).toEqual(ofKind(full, 'rock'))
       for (const prop of sparse) expect(denser).toContainEqual(prop)
       for (const prop of denser) expect(full).toContainEqual(prop)
     }

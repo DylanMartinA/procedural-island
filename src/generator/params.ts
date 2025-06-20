@@ -79,7 +79,7 @@ export const DEFAULT_PARAMS: IslandParams = {
   heightNoisePersistence: 0.5,
   terraceSteps: 0,
 
-  undersideRingCount: 8,
+  undersideRingCount: 12,
   // keeps seed 42 at about the fixed depth of 8 it had before
   undersideDepthRatio: 1.32,
   undersideNoiseFrequency: 0.5,
