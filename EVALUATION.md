@@ -55,12 +55,13 @@ one and the densest settings), with the params written out rather than read from
 without a version bump. A round trip test saves a record, loads it, regenerates the island and
 checks it gets the same hash.
 
-To see how much engines actually differ, the generator was bundled and run under both Node's
-V8 and the JavaScriptCore shell that ships with macOS (the engine behind Safari and iOS web
-views), over 300 islands, half at the defaults and half with random params:
+To see how much engines actually differ, `npm run cross-engine` bundles the generator and runs
+it under both Node's V8 and the JavaScriptCore shell that ships with macOS (the engine behind
+Safari and iOS web views), over 300 islands, half at the defaults and half with random params.
+It needs macOS for that shell. On Node 22.12:
 
-- every island's positions, normals, face colors and terrain metadata came out bit for bit
-  the same, so every hash matched
+- every island's positions, normals, indices, face colors and terrain metadata came out bit
+  for bit the same, so every hash matched, and so did the prop meshes
 - placements and prop transforms didn't. About 4% of their values differed, by at most
   9e-15, from the two engines' `Math.sin` and `Math.acos` disagreeing in the last bit. Every
   zone, prop kind and variant still matched
