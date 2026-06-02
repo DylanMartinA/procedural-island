@@ -55,7 +55,7 @@ export function describeTerrain(
 
 // checks every edge. the nearest outline point alone can be well off when the
 // point sits beside the middle of a long edge
-function distanceToOutline(point: Point2, outline: Point2[]) {
+export function distanceToOutline(point: Point2, outline: Point2[]) {
   let nearestSquared = Infinity
   outline.forEach((start, index) => {
     const end = outline[(index + 1) % outline.length]

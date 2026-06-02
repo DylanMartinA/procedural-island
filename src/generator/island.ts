@@ -3,7 +3,8 @@ import { generateFootprint } from './footprint'
 import { buildIslandMesh, type MeshArrays } from './mesh'
 import { computeVertexNormals } from './normals'
 import { clampParams, DEFAULT_PARAMS, type IslandParams } from './params'
-import { createRng } from './random'
+import { createRng, RNG_STREAMS, streamSeed } from './random'
+import { pickRiverSource, type River } from './river'
 import { describeTerrain, type TerrainMetadata } from './terrain'
 import { topPoints, topTriangles } from './topPoints'
 import { createHeightField, pointHeights } from './topSurface'
@@ -13,6 +14,7 @@ export type IslandMesh = MeshArrays & {
   // srgb from 0 to 1, three per triangle in index order. see palette.ts
   faceColors: Float32Array
   terrain: TerrainMetadata
+  rivers: River[]
 }
 
 export function generateIsland(
@@ -30,6 +32,11 @@ export function generateIsland(
   const points = topPoints(footprint, rng, settings)
   const triangles = topTriangles(points, footprint)
   const heights = pointHeights(points, footprint, heightAt)
+  const riverRng = createRng(streamSeed(seed, RNG_STREAMS.river))
+  const source =
+    settings.riverCount > 0
+      ? pickRiverSource(points, heights, footprint, riverRng)
+      : undefined
   const { positions, indices } = buildIslandMesh(
     { points, heights, triangles },
     underside,
@@ -52,5 +59,6 @@ export function generateIsland(
       triangles.length,
       footprint,
     ),
+    rivers: source === undefined ? [] : [{ source }],
   }
 }
