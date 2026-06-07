@@ -7,8 +7,8 @@ import type { Triangle } from './triangulate'
 
 // shares of the top's highest point and of the farthest any top point gets
 // from the rim
-const SOURCE_MIN_HEIGHT = 0.6
-const SOURCE_MIN_INSET = 0.5
+export const SOURCE_MIN_HEIGHT = 0.6
+export const SOURCE_MIN_INSET = 0.5
 
 export type River = {
   // top vertices from the source downhill, see traceDownhill
