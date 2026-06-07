@@ -1,5 +1,6 @@
 import type { Point2 } from './footprint'
 import type { TopSurface } from './mesh'
+import { createMinQueue } from './minQueue'
 import { createRng, RNG_STREAMS, streamSeed, type Rng } from './random'
 import { distanceToOutline } from './terrain'
 import type { Triangle } from './triangulate'
@@ -57,8 +58,9 @@ export function pickRiverSource(
   return candidates[rng.int(0, candidates.length - 1)]
 }
 
-// each step goes to the neighbor the ground drops away to fastest. stops on
-// the rim, or on a vertex with no neighbor lower than it
+// steepest descent over the heights with every hollow filled to where it
+// spills over. on a filled hollow's flat top it follows the flood back out to
+// the spill point
 export function traceDownhill(
   source: number,
   points: Point2[],
@@ -67,23 +69,54 @@ export function traceDownhill(
   rimVertexCount: number,
 ) {
   const neighbors = vertexNeighbors(points.length, triangles)
+  const { spillHeights, outflows } = floodFromRim(
+    heights,
+    neighbors,
+    rimVertexCount,
+  )
   const path = [source]
   let current = source
   while (current >= rimVertexCount) {
-    let next = -1
+    let next = outflows[current]
     let steepest = 0
     for (const neighbor of neighbors[current]) {
-      const drop = heights[current] - heights[neighbor]
+      const drop = spillHeights[current] - spillHeights[neighbor]
       const slope = drop / distance(points[current], points[neighbor])
       if (slope <= steepest) continue
       next = neighbor
       steepest = slope
     }
-    if (next === -1) break
     path.push(next)
     current = next
   }
   return path
+}
+
+// priority flood. each vertex gets the lowest level it can drain to the rim
+// at, and the neighbor it drains through. every step along the outflows goes
+// to a vertex reached earlier, so they all lead to the rim
+function floodFromRim(
+  heights: number[],
+  neighbors: Set<number>[],
+  rimVertexCount: number,
+) {
+  const spillHeights = heights.map(() => Infinity)
+  const outflows = heights.map(() => -1)
+  const queue = createMinQueue()
+  for (let vertex = 0; vertex < rimVertexCount; vertex++) {
+    spillHeights[vertex] = heights[vertex]
+    queue.push(vertex, heights[vertex])
+  }
+  while (!queue.isEmpty()) {
+    const vertex = queue.pop()
+    for (const neighbor of neighbors[vertex]) {
+      if (spillHeights[neighbor] !== Infinity) continue
+      spillHeights[neighbor] = Math.max(heights[neighbor], spillHeights[vertex])
+      outflows[neighbor] = vertex
+      queue.push(neighbor, spillHeights[neighbor])
+    }
+  }
+  return { spillHeights, outflows }
 }
 
 function vertexNeighbors(vertexCount: number, triangles: Triangle[]) {
