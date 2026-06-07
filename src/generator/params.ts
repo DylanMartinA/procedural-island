@@ -37,6 +37,8 @@ export type IslandParams = {
   undersideNoiseFrequency: number
   // how much of the gap to the nearer neighboring ring a point can move
   undersideNoiseShare: number
+
+  riverCount: number
 }
 
 // the values the generator was built and tuned with
@@ -84,6 +86,8 @@ export const DEFAULT_PARAMS: IslandParams = {
   undersideDepthRatio: 1.32,
   undersideNoiseFrequency: 0.5,
   undersideNoiseShare: 0.4,
+
+  riverCount: 1,
 }
 
 type ParamRange = { min: number; max: number; integer?: boolean }
@@ -134,6 +138,8 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   undersideNoiseFrequency: { min: 0, max: 2 },
   // has to stay under half or neighboring rings can cross
   undersideNoiseShare: { min: 0, max: 0.45 },
+
+  riverCount: { min: 0, max: 1, integer: true },
 }
 
 // keeps every value inside PARAM_RANGES, with counts rounded to whole numbers.

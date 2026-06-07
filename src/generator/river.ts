@@ -1,0 +1,136 @@
+import type { Point2 } from './footprint'
+import type { TopSurface } from './mesh'
+import { createMinQueue } from './minQueue'
+import { createRng, RNG_STREAMS, streamSeed, type Rng } from './random'
+import { distanceToOutline } from './terrain'
+import type { Triangle } from './triangulate'
+
+// shares of the top's highest point and of the farthest any top point gets
+// from the rim
+export const SOURCE_MIN_HEIGHT = 0.6
+export const SOURCE_MIN_INSET = 0.5
+
+export type River = {
+  // top vertices from the source downhill, see traceDownhill
+  path: number[]
+}
+
+// seed is the island's
+export function planRivers(
+  seed: number,
+  riverCount: number,
+  top: TopSurface,
+  footprint: Point2[],
+): River[] {
+  if (riverCount === 0) return []
+  const rng = createRng(streamSeed(seed, RNG_STREAMS.river))
+  const { points, heights, triangles } = top
+  const source = pickRiverSource(points, heights, footprint, rng)
+  if (source === undefined) return []
+  const path = traceDownhill(
+    source,
+    points,
+    heights,
+    triangles,
+    footprint.length,
+  )
+  return [{ path }]
+}
+
+// a top point picked at random from the ones high up and well in from the
+// rim, or undefined when none are both
+export function pickRiverSource(
+  points: Point2[],
+  heights: number[],
+  footprint: Point2[],
+  rng: Rng,
+) {
+  const insets = points.map((point) => distanceToOutline(point, footprint))
+  const peak = Math.max(...heights)
+  const deepest = Math.max(...insets)
+  const candidates: number[] = []
+  for (let vertex = footprint.length; vertex < points.length; vertex++) {
+    if (heights[vertex] < SOURCE_MIN_HEIGHT * peak) continue
+    if (insets[vertex] < SOURCE_MIN_INSET * deepest) continue
+    candidates.push(vertex)
+  }
+  if (candidates.length === 0) return undefined
+  return candidates[rng.int(0, candidates.length - 1)]
+}
+
+// steepest descent over the heights with every hollow filled to where it
+// spills over. on a filled hollow's flat top it follows the flood back out to
+// the spill point
+export function traceDownhill(
+  source: number,
+  points: Point2[],
+  heights: number[],
+  triangles: Triangle[],
+  rimVertexCount: number,
+) {
+  const neighbors = vertexNeighbors(points.length, triangles)
+  const { spillHeights, outflows } = floodFromRim(
+    heights,
+    neighbors,
+    rimVertexCount,
+  )
+  const path = [source]
+  let current = source
+  while (current >= rimVertexCount) {
+    let next = outflows[current]
+    let steepest = 0
+    for (const neighbor of neighbors[current]) {
+      const drop = spillHeights[current] - spillHeights[neighbor]
+      const slope = drop / distance(points[current], points[neighbor])
+      if (slope <= steepest) continue
+      next = neighbor
+      steepest = slope
+    }
+    path.push(next)
+    current = next
+  }
+  return path
+}
+
+// priority flood. each vertex gets the lowest level it can drain to the rim
+// at, and the neighbor it drains through. every step along the outflows goes
+// to a vertex reached earlier, so they all lead to the rim
+function floodFromRim(
+  heights: number[],
+  neighbors: Set<number>[],
+  rimVertexCount: number,
+) {
+  const spillHeights = heights.map(() => Infinity)
+  const outflows = heights.map(() => -1)
+  const queue = createMinQueue()
+  for (let vertex = 0; vertex < rimVertexCount; vertex++) {
+    spillHeights[vertex] = heights[vertex]
+    queue.push(vertex, heights[vertex])
+  }
+  while (!queue.isEmpty()) {
+    const vertex = queue.pop()
+    for (const neighbor of neighbors[vertex]) {
+      if (spillHeights[neighbor] !== Infinity) continue
+      spillHeights[neighbor] = Math.max(heights[neighbor], spillHeights[vertex])
+      outflows[neighbor] = vertex
+      queue.push(neighbor, spillHeights[neighbor])
+    }
+  }
+  return { spillHeights, outflows }
+}
+
+function vertexNeighbors(vertexCount: number, triangles: Triangle[]) {
+  const neighbors = Array.from({ length: vertexCount }, () => new Set<number>())
+  for (const [a, b, c] of triangles) {
+    neighbors[a].add(b).add(c)
+    neighbors[b].add(c).add(a)
+    neighbors[c].add(a).add(b)
+  }
+  return neighbors
+}
+
+function distance(a: Point2, b: Point2) {
+  const offsetX = a.x - b.x
+  const offsetY = a.y - b.y
+  return Math.sqrt(offsetX * offsetX + offsetY * offsetY)
+}

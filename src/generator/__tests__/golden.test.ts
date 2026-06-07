@@ -32,6 +32,7 @@ const BASE: IslandParams = {
   undersideDepthRatio: 1.32,
   undersideNoiseFrequency: 0.5,
   undersideNoiseShare: 0.4,
+  riverCount: 0,
 }
 
 const PARAM_SETS: Record<string, IslandParams> = {
