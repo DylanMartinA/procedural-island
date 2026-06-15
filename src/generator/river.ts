@@ -1,32 +1,40 @@
+import { addChannelPoints, distance } from './channel'
 import type { Point2 } from './footprint'
 import type { TopSurface } from './mesh'
 import { createMinQueue } from './minQueue'
+import type { IslandParams } from './params'
 import { createRng, RNG_STREAMS, streamSeed, type Rng } from './random'
 import { distanceToOutline } from './terrain'
+import { topTriangles } from './topPoints'
+import { pointHeights, type HeightField } from './topSurface'
 import type { Triangle } from './triangulate'
 
 // shares of the top's highest point and of the farthest any top point gets
 // from the rim
 export const SOURCE_MIN_HEIGHT = 0.6
 export const SOURCE_MIN_INSET = 0.5
+// as a share of the footprint radius
+const RIVER_WIDTH = 0.16
 
 export type River = {
-  // top vertices from the source downhill, see traceDownhill
+  // top vertices down the middle of the river, from the source to the rim
   path: number[]
 }
 
-// seed is the island's
-export function planRivers(
+// seed is the island's. the top comes back as it was with no river, and
+// rebuilt round the channel with one
+export function addRivers(
   seed: number,
-  riverCount: number,
+  params: IslandParams,
   top: TopSurface,
   footprint: Point2[],
-): River[] {
-  if (riverCount === 0) return []
+  heightAt: HeightField,
+): { top: TopSurface; rivers: River[] } {
+  if (params.riverCount === 0) return { top, rivers: [] }
   const rng = createRng(streamSeed(seed, RNG_STREAMS.river))
   const { points, heights, triangles } = top
   const source = pickRiverSource(points, heights, footprint, rng)
-  if (source === undefined) return []
+  if (source === undefined) return { top, rivers: [] }
   const path = traceDownhill(
     source,
     points,
@@ -34,7 +42,25 @@ export function planRivers(
     triangles,
     footprint.length,
   )
-  return [{ path }]
+  const channel = addChannelPoints(
+    points,
+    path,
+    footprint,
+    (RIVER_WIDTH * params.footprintRadius) / 2,
+    params.footprintRadius * params.topPointSpacing,
+  )
+  const { centerline } = channel
+  const centerlineEdges = centerline
+    .slice(1)
+    .map((vertex, index): [number, number] => [centerline[index], vertex])
+  return {
+    top: {
+      points: channel.points,
+      heights: pointHeights(channel.points, footprint, heightAt),
+      triangles: topTriangles(channel.points, footprint, centerlineEdges),
+    },
+    rivers: [{ path: centerline }],
+  }
 }
 
 // a top point picked at random from the ones high up and well in from the
@@ -127,10 +153,4 @@ function vertexNeighbors(vertexCount: number, triangles: Triangle[]) {
     neighbors[c].add(a).add(b)
   }
   return neighbors
-}
-
-function distance(a: Point2, b: Point2) {
-  const offsetX = a.x - b.x
-  const offsetY = a.y - b.y
-  return Math.sqrt(offsetX * offsetX + offsetY * offsetY)
 }
