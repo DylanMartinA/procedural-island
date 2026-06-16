@@ -40,6 +40,7 @@ export function generateIsland(
     },
     footprint,
     heightAt,
+    underside,
   )
   const { positions, indices } = buildIslandMesh(top, underside)
   const normals = computeVertexNormals(positions, indices)

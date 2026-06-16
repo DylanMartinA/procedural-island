@@ -11,7 +11,7 @@ const JITTER = 0.3
 // nothing but the edge circles below, points slipped in right next to outline
 // points and made slivers along the rim down to about 1 degree. at half a
 // spacing the smallest angles there come out about as big as the interior's
-const MIN_OUTLINE_DISTANCE = 0.5
+export const MIN_OUTLINE_DISTANCE = 0.5
 
 // a jittered grid over the footprint's bounding box, keeping the points that
 // land strictly inside it and clear of the outline. every grid spot draws its

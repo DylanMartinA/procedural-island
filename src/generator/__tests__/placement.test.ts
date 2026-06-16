@@ -26,7 +26,7 @@ describe('placement normals', () => {
   })
 
   it('point straight up on a flat top', () => {
-    const params = { ...DEFAULT_PARAMS, plateauHeight: 0 }
+    const params = { ...DEFAULT_PARAMS, plateauHeight: 0, riverCount: 0 }
     for (const { normal } of place(42, params)) {
       // the sideways parts can come out as -0
       expect(Math.abs(normal.x) + Math.abs(normal.z)).toBe(0)

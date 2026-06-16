@@ -5,9 +5,10 @@ import { createMinQueue } from './minQueue'
 import type { IslandParams } from './params'
 import { createRng, RNG_STREAMS, streamSeed, type Rng } from './random'
 import { distanceToOutline } from './terrain'
-import { topTriangles } from './topPoints'
+import { MIN_OUTLINE_DISTANCE, topTriangles } from './topPoints'
 import { pointHeights, type HeightField } from './topSurface'
 import type { Triangle } from './triangulate'
+import type { Underside } from './underside'
 
 // shares of the top's highest point and of the farthest any top point gets
 // from the rim
@@ -17,6 +18,9 @@ export const SOURCE_MIN_INSET = 0.5
 const RIVER_WIDTH = 0.16
 // world units
 const RIVER_DEPTH = 0.3
+// as a share of how far the side wall has dropped under the closest top
+// points to the rim, see outletDepth
+const MAX_NOTCH_DEPTH = 0.5
 
 export type River = {
   // top vertices down the middle of the river, from the source to the rim
@@ -31,6 +35,7 @@ export function addRivers(
   top: TopSurface,
   footprint: Point2[],
   heightAt: HeightField,
+  underside: Underside,
 ): { top: TopSurface; rivers: River[] } {
   if (params.riverCount === 0) return { top, rivers: [] }
   const rng = createRng(streamSeed(seed, RNG_STREAMS.river))
@@ -45,13 +50,8 @@ export function addRivers(
     footprint.length,
   )
   const halfWidth = (RIVER_WIDTH * params.footprintRadius) / 2
-  const channel = addChannelPoints(
-    points,
-    path,
-    footprint,
-    halfWidth,
-    params.footprintRadius * params.topPointSpacing,
-  )
+  const spacing = params.footprintRadius * params.topPointSpacing
+  const channel = addChannelPoints(points, path, footprint, halfWidth, spacing)
   const { centerline } = channel
   const centerlineEdges = centerline
     .slice(1)
@@ -64,12 +64,34 @@ export function addRivers(
         channel,
         halfWidth,
         RIVER_DEPTH,
-        footprint.length,
+        outletDepth(footprint, underside, MIN_OUTLINE_DISTANCE * spacing),
       ),
       triangles: topTriangles(channel.points, footprint, centerlineEdges),
     },
     rivers: [{ path: centerline }],
   }
+}
+
+// the side wall slopes from the rim down to the first ring, and nothing on
+// the top but the rim gets closer to the outline than clearance. with the
+// ring far in, a notch at full depth would leave the bed near the rim under
+// the wall, so it's held to the share of the drop the wall has made by then
+function outletDepth(
+  footprint: Point2[],
+  underside: Underside,
+  clearance: number,
+) {
+  const firstRing = underside.rings[0]
+  let inset = 0
+  footprint.forEach((point, index) => {
+    inset = Math.max(inset, length(point) - length(firstRing[index]))
+  })
+  const wallDrop = underside.depths[0] * Math.min(clearance / inset, 1)
+  return Math.min(RIVER_DEPTH, MAX_NOTCH_DEPTH * wallDrop)
+}
+
+function length(point: Point2) {
+  return Math.sqrt(point.x * point.x + point.y * point.y)
 }
 
 // a top point picked at random from the ones high up and well in from the
