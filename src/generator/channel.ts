@@ -5,6 +5,7 @@ const SMOOTHING_PASSES = 2
 // as shares of the half width
 const BANK_MIN_INSET = 0.75
 const BANK_MIN_GAP = 0.5
+const BANK_WIDTH = 2
 
 const MIN_BED_SLOPE = 0.02
 
@@ -36,7 +37,8 @@ export function addChannelPoints(
   const interior = points
     .slice(footprint.length)
     .filter(
-      (point) => distanceToPolyline(point, middle) >= halfWidth + spacing / 2,
+      (point) =>
+        nearestOnPolyline(point, middle).distance >= halfWidth + spacing / 2,
     )
   const firstStation = footprint.length + interior.length
   const firstBank = firstStation + stations.length
@@ -54,7 +56,10 @@ export function addChannelPoints(
         y: station.y + (side * alongX * halfWidth) / length,
       }
       if (!isClearInside(footprint, bank, spacing)) continue
-      if (distanceToPolyline(bank, middle) < BANK_MIN_INSET * halfWidth) {
+      if (
+        nearestOnPolyline(bank, middle).distance <
+        BANK_MIN_INSET * halfWidth
+      ) {
         continue
       }
       if (
@@ -74,16 +79,45 @@ export function addChannelPoints(
   }
 }
 
-// a bed level per station, at least depth under the lower of its banks and
-// always dropping toward the rim, with everything across the channel there
-// lowered to it. the rim is left alone, so the bed can't reach full depth
-// near it. the floor eases it out level with the rim instead, staying under
-// the lowest bank met so far
+// everything across the channel goes down to the bed, and the ground past
+// the banks eases down to meet it
 export function carveChannel(
   heights: number[],
   channel: ChannelPoints,
+  halfWidth: number,
   depth: number,
+  rimVertexCount: number,
 ) {
+  const { points, centerline, crossSections } = channel
+  const levels = bedLevels(heights, channel, depth)
+  const carved = [...heights]
+  crossSections.forEach((section, index) => {
+    for (const vertex of section) {
+      carved[vertex] = Math.min(carved[vertex], levels[index])
+    }
+  })
+  const inChannel = new Set(crossSections.flat())
+  const middle = centerline.map((vertex) => points[vertex])
+  const bankWidth = BANK_WIDTH * halfWidth
+  for (let vertex = rimVertexCount; vertex < points.length; vertex++) {
+    if (inChannel.has(vertex)) continue
+    const nearest = nearestOnPolyline(points[vertex], middle)
+    const reach = (nearest.distance - halfWidth) / bankWidth
+    if (reach >= 1) continue
+    const { segment, along } = nearest
+    const level =
+      levels[segment] + (levels[segment + 1] - levels[segment]) * along
+    const eased = level + (heights[vertex] - level) * smoothstep(reach)
+    carved[vertex] = Math.min(carved[vertex], eased)
+  }
+  return carved
+}
+
+// one per centerline vertex, at least depth under the lower of the banks
+// and always dropping toward the rim. the rim is left alone, so the bed
+// can't reach full depth near it. the floor eases it out level with the rim
+// instead, staying under the lowest bank met so far
+function bedLevels(heights: number[], channel: ChannelPoints, depth: number) {
   const { points, centerline, crossSections } = channel
   const remaining = centerline.map(() => 0)
   for (let index = centerline.length - 2; index >= 0; index--) {
@@ -91,21 +125,17 @@ export function carveChannel(
       remaining[index + 1] +
       distance(points[centerline[index]], points[centerline[index + 1]])
   }
-  const carved = [...heights]
   let bed = Infinity
   let lowestBank = Infinity
-  crossSections.forEach((section, index) => {
+  const levels = crossSections.map((section, index) => {
     const run = index === 0 ? 0 : remaining[index - 1] - remaining[index]
     const lowest = Math.min(...section.map((vertex) => heights[vertex]))
     lowestBank = Math.min(lowestBank, lowest)
     bed = Math.min(lowest - depth, bed - MIN_BED_SLOPE * run)
     const floor = (lowestBank * remaining[index]) / (2 * remaining[0])
-    const level = Math.max(bed, floor)
-    for (const vertex of section) {
-      carved[vertex] = Math.min(carved[vertex], level)
-    }
+    return Math.max(bed, floor)
   })
-  return carved
+  return [...levels, 0]
 }
 
 // chaikin, keeping both ends where they are
@@ -147,32 +177,32 @@ function resample(polyline: Point2[], step: number) {
   return samples
 }
 
-export function distanceToPolyline(point: Point2, polyline: Point2[]) {
-  let nearest = Infinity
-  for (let index = 0; index + 1 < polyline.length; index++) {
-    nearest = Math.min(
-      nearest,
-      distanceToSegment(point, polyline[index], polyline[index + 1]),
+// which segment the nearest point is on, and how far along it
+function nearestOnPolyline(point: Point2, polyline: Point2[]) {
+  let nearest = { segment: 0, along: 0, distance: Infinity }
+  for (let segment = 0; segment + 1 < polyline.length; segment++) {
+    const start = polyline[segment]
+    const end = polyline[segment + 1]
+    const edgeX = end.x - start.x
+    const edgeY = end.y - start.y
+    const along = Math.min(
+      Math.max(
+        ((point.x - start.x) * edgeX + (point.y - start.y) * edgeY) /
+          (edgeX * edgeX + edgeY * edgeY),
+        0,
+      ),
+      1,
     )
+    const gap = distance(point, lerp(start, end, along))
+    if (gap < nearest.distance) nearest = { segment, along, distance: gap }
   }
   return nearest
 }
 
-function distanceToSegment(point: Point2, start: Point2, end: Point2) {
-  const edgeX = end.x - start.x
-  const edgeY = end.y - start.y
-  const along = Math.min(
-    Math.max(
-      ((point.x - start.x) * edgeX + (point.y - start.y) * edgeY) /
-        (edgeX * edgeX + edgeY * edgeY),
-      0,
-    ),
-    1,
-  )
-  return distance(point, {
-    x: start.x + along * edgeX,
-    y: start.y + along * edgeY,
-  })
+// 0 at 0 up to 1 at 1, flat at both ends. anything under 0 counts as 0
+function smoothstep(value: number) {
+  const clamped = Math.max(value, 0)
+  return clamped * clamped * (3 - 2 * clamped)
 }
 
 function lerp(from: Point2, to: Point2, amount: number) {

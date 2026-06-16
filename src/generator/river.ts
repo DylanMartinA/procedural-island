@@ -44,11 +44,12 @@ export function addRivers(
     triangles,
     footprint.length,
   )
+  const halfWidth = (RIVER_WIDTH * params.footprintRadius) / 2
   const channel = addChannelPoints(
     points,
     path,
     footprint,
-    (RIVER_WIDTH * params.footprintRadius) / 2,
+    halfWidth,
     params.footprintRadius * params.topPointSpacing,
   )
   const { centerline } = channel
@@ -61,7 +62,9 @@ export function addRivers(
       heights: carveChannel(
         pointHeights(channel.points, footprint, heightAt),
         channel,
+        halfWidth,
         RIVER_DEPTH,
+        footprint.length,
       ),
       triangles: topTriangles(channel.points, footprint, centerlineEdges),
     },
