@@ -1,4 +1,4 @@
-import { addChannelPoints, distance } from './channel'
+import { addChannelPoints, carveChannel, distance } from './channel'
 import type { Point2 } from './footprint'
 import type { TopSurface } from './mesh'
 import { createMinQueue } from './minQueue'
@@ -15,6 +15,8 @@ export const SOURCE_MIN_HEIGHT = 0.6
 export const SOURCE_MIN_INSET = 0.5
 // as a share of the footprint radius
 const RIVER_WIDTH = 0.16
+// world units
+const RIVER_DEPTH = 0.3
 
 export type River = {
   // top vertices down the middle of the river, from the source to the rim
@@ -56,7 +58,11 @@ export function addRivers(
   return {
     top: {
       points: channel.points,
-      heights: pointHeights(channel.points, footprint, heightAt),
+      heights: carveChannel(
+        pointHeights(channel.points, footprint, heightAt),
+        channel,
+        RIVER_DEPTH,
+      ),
       triangles: topTriangles(channel.points, footprint, centerlineEdges),
     },
     rivers: [{ path: centerline }],

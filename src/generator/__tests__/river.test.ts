@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { generateIsland, type IslandMesh } from '../island'
 import { DEFAULT_PARAMS, type IslandParams } from '../params'
+import { createSurfaceLookup } from '../placement'
 import { SOURCE_MIN_HEIGHT, SOURCE_MIN_INSET, type River } from '../river'
 
 const SEEDS = Array.from({ length: 50 }, (_, seed) => seed)
@@ -24,22 +25,44 @@ const PARAM_SETS: Record<string, IslandParams> = {
   },
 }
 
+type Found = {
+  seed: number
+  island: IslandMesh
+  river: River
+  // the same island with no river carved into it
+  uncut: IslandMesh
+}
+
 function riversOf(params: IslandParams) {
-  const found: { seed: number; island: IslandMesh; river: River }[] = []
+  const found: Found[] = []
   for (const seed of SEEDS) {
     const island = generateIsland(seed, params)
-    for (const river of island.rivers) found.push({ seed, island, river })
+    const uncut = generateIsland(seed, { ...params, riverCount: 0 })
+    for (const river of island.rivers) {
+      found.push({ seed, island, river, uncut })
+    }
   }
   return found
 }
 
-function heightChanges(island: IslandMesh, path: number[]) {
-  const { heights } = island.terrain
+function pointAt(island: IslandMesh, vertex: number) {
+  return {
+    x: island.positions[vertex * 3],
+    y: island.positions[vertex * 3 + 2],
+  }
+}
+
+// along the ground the river runs over, before it was carved
+function heightChanges({ island, river, uncut }: Found) {
+  const ground = createSurfaceLookup(uncut)
+  const heights = river.path.map((vertex) =>
+    ground.heightAt(pointAt(island, vertex)),
+  )
   let climb = 0
   let drop = 0
   let downhillSteps = 0
-  for (let step = 1; step < path.length; step++) {
-    const change = heights[path[step]] - heights[path[step - 1]]
+  for (let step = 1; step < heights.length; step++) {
+    const change = heights[step] - heights[step - 1]
     if (change > 0) climb += change
     else {
       drop -= change
@@ -59,16 +82,18 @@ describe('river paths', () => {
       })
 
       it('start high up and well in from the rim', () => {
-        for (const { seed, island, river } of rivers) {
-          const { heights, edgeDistances } = island.terrain
-          const source = river.path[0]
-          const peak = Math.max(...heights)
-          const deepest = Math.max(...edgeDistances)
-          expect(heights[source], `seed ${seed}`).toBeGreaterThanOrEqual(
-            SOURCE_MIN_HEIGHT * peak - TOLERANCE,
+        for (const { seed, island, river, uncut } of rivers) {
+          const { heights, edgeDistances } = uncut.terrain
+          const source = pointAt(island, river.path[0])
+          const height = createSurfaceLookup(uncut).heightAt(source)
+          expect(height, `seed ${seed}`).toBeGreaterThanOrEqual(
+            SOURCE_MIN_HEIGHT * Math.max(...heights) - TOLERANCE,
           )
-          expect(edgeDistances[source], `seed ${seed}`).toBeGreaterThanOrEqual(
-            SOURCE_MIN_INSET * deepest - TOLERANCE,
+          expect(
+            island.terrain.edgeDistances[river.path[0]],
+            `seed ${seed}`,
+          ).toBeGreaterThanOrEqual(
+            SOURCE_MIN_INSET * Math.max(...edgeDistances) - TOLERANCE,
           )
         }
       })
@@ -115,13 +140,10 @@ describe('river paths', () => {
       it('drop more than they climb, with most steps downhill', () => {
         let steps = 0
         let downhill = 0
-        for (const { seed, island, river } of rivers) {
-          const { climb, drop, downhillSteps } = heightChanges(
-            island,
-            river.path,
-          )
-          expect(climb, `seed ${seed}`).toBeLessThan(drop)
-          steps += river.path.length - 1
+        for (const found of rivers) {
+          const { climb, drop, downhillSteps } = heightChanges(found)
+          expect(climb, `seed ${found.seed}`).toBeLessThan(drop)
+          steps += found.river.path.length - 1
           downhill += downhillSteps
         }
         expect(downhill / steps).toBeGreaterThan(0.75)
@@ -131,7 +153,7 @@ describe('river paths', () => {
 
   it('climb out of hollows to reach the rim', () => {
     const climbing = riversOf(DEFAULT_PARAMS).filter(
-      ({ island, river }) => heightChanges(island, river.path).climb > 0,
+      (found) => heightChanges(found).climb > 0,
     )
     expect(climbing.length).toBeGreaterThan(0)
     for (const { seed, island, river } of climbing) {

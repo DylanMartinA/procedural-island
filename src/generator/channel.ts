@@ -6,11 +6,15 @@ const SMOOTHING_PASSES = 2
 const BANK_MIN_INSET = 0.75
 const BANK_MIN_GAP = 0.5
 
+const MIN_BED_SLOPE = 0.02
+
 export type ChannelPoints = {
   points: Point2[]
   // top vertices down the middle of the channel, ending on the path's last
   // vertex on the rim
   centerline: number[]
+  // per station, its own vertex and whichever of its banks were kept
+  crossSections: number[][]
 }
 
 // stations every half width along the path, rounded off, with a bank point
@@ -34,8 +38,11 @@ export function addChannelPoints(
     .filter(
       (point) => distanceToPolyline(point, middle) >= halfWidth + spacing / 2,
     )
+  const firstStation = footprint.length + interior.length
+  const firstBank = firstStation + stations.length
   const banks: Point2[] = []
-  stations.forEach((station, index) => {
+  const crossSections = stations.map((station, index) => {
+    const section = [firstStation + index]
     const before = middle[Math.max(index - 1, 0)]
     const after = middle[index + 1]
     const alongX = after.x - before.x
@@ -55,14 +62,50 @@ export function addChannelPoints(
       ) {
         continue
       }
+      section.push(firstBank + banks.length)
       banks.push(bank)
     }
+    return section
   })
-  const firstStation = footprint.length + interior.length
   return {
     points: [...footprint, ...interior, ...stations, ...banks],
     centerline: [...stations.map((_, index) => firstStation + index), outlet],
+    crossSections,
   }
+}
+
+// a bed level per station, at least depth under the lower of its banks and
+// always dropping toward the rim, with everything across the channel there
+// lowered to it. the rim is left alone, so the bed can't reach full depth
+// near it. the floor eases it out level with the rim instead, staying under
+// the lowest bank met so far
+export function carveChannel(
+  heights: number[],
+  channel: ChannelPoints,
+  depth: number,
+) {
+  const { points, centerline, crossSections } = channel
+  const remaining = centerline.map(() => 0)
+  for (let index = centerline.length - 2; index >= 0; index--) {
+    remaining[index] =
+      remaining[index + 1] +
+      distance(points[centerline[index]], points[centerline[index + 1]])
+  }
+  const carved = [...heights]
+  let bed = Infinity
+  let lowestBank = Infinity
+  crossSections.forEach((section, index) => {
+    const run = index === 0 ? 0 : remaining[index - 1] - remaining[index]
+    const lowest = Math.min(...section.map((vertex) => heights[vertex]))
+    lowestBank = Math.min(lowestBank, lowest)
+    bed = Math.min(lowest - depth, bed - MIN_BED_SLOPE * run)
+    const floor = (lowestBank * remaining[index]) / (2 * remaining[0])
+    const level = Math.max(bed, floor)
+    for (const vertex of section) {
+      carved[vertex] = Math.min(carved[vertex], level)
+    }
+  })
+  return carved
 }
 
 // chaikin, keeping both ends where they are
