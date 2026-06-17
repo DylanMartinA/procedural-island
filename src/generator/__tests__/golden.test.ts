@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { hashMesh } from '../hash'
 import { generateIsland } from '../island'
 import type { IslandParams } from '../params'
+import { loadIslandRecord } from '../record'
 import { GENERATOR_VERSION } from '../version'
 
 // these hashes only ever change together with a GENERATOR_VERSION bump, and
@@ -91,6 +92,22 @@ describe('golden hashes', () => {
   for (const [name, params] of Object.entries(PARAM_SETS)) {
     it(`still match for the ${name} params`, () => {
       const hashes = SEEDS.map((seed) => hashMesh(generateIsland(seed, params)))
+      expect(hashes).toEqual(GOLDEN_HASHES[name])
+    })
+
+    it(`still match for the ${name} params from a version 2 record`, () => {
+      const riverless = Object.fromEntries(
+        Object.entries(params).filter(([key]) => key !== 'riverCount'),
+      )
+      const hashes = SEEDS.map((seed) => {
+        const json = JSON.stringify({
+          seed,
+          generatorVersion: 2,
+          params: riverless,
+        })
+        const record = loadIslandRecord(json)
+        return hashMesh(generateIsland(record.seed, record.params))
+      })
       expect(hashes).toEqual(GOLDEN_HASHES[name])
     })
 

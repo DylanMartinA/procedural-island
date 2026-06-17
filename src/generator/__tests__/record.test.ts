@@ -41,6 +41,14 @@ function paramsJson(fields: Record<string, unknown>) {
   return recordJson({ params: { ...DEFAULT_PARAMS, ...fields } })
 }
 
+// the default params as version 2 knew them, from before rivers
+function riverlessJson(fields: Record<string, unknown> = {}) {
+  const params = Object.fromEntries(
+    Object.entries(DEFAULT_PARAMS).filter(([key]) => key !== 'riverCount'),
+  )
+  return recordJson({ generatorVersion: 2, params: { ...params, ...fields } })
+}
+
 describe('saving and loading island records', () => {
   it('loads what was saved', () => {
     const record = createIslandRecord(1234, {
@@ -78,6 +86,28 @@ describe('saving and loading island records', () => {
     expect(() =>
       loadIslandRecord(recordJson({ generatorVersion: '1' })),
     ).toThrow('island record has no generator version')
+    expect(() => loadIslandRecord(recordJson({ generatorVersion: 1 }))).toThrow(
+      'from generator version 1',
+    )
+  })
+
+  it('loads version 2 records with rivers off, as the current version', () => {
+    expect(loadIslandRecord(riverlessJson())).toEqual({
+      seed: 42,
+      generatorVersion: GENERATOR_VERSION,
+      params: { ...DEFAULT_PARAMS, riverCount: 0 },
+    })
+  })
+
+  it('reads version 2 params as version 2 had them', () => {
+    expect(() => loadIslandRecord(riverlessJson({ riverCount: 1 }))).toThrow(
+      'island record has an unknown param riverCount',
+    )
+    expect(() =>
+      loadIslandRecord(riverlessJson({ footprintRadius: undefined })),
+    ).toThrow('island record is missing param footprintRadius')
+    const { params } = loadIslandRecord(riverlessJson({ footprintRadius: 100 }))
+    expect(params.footprintRadius).toBe(PARAM_RANGES.footprintRadius.max)
   })
 
   it('rejects seeds the generator would not use as they are', () => {
