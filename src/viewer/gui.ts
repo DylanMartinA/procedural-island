@@ -42,6 +42,13 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
       ['undersideNoiseShare', 'noise share'],
     ],
   },
+  {
+    title: 'river',
+    fields: [
+      ['riverWidth', 'width'],
+      ['riverDepth', 'depth'],
+    ],
+  },
 ]
 
 export function createPanel(

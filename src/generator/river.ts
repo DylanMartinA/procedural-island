@@ -19,10 +19,6 @@ import type { Underside } from './underside'
 // from the rim
 export const SOURCE_MIN_HEIGHT = 0.6
 export const SOURCE_MIN_INSET = 0.5
-// as a share of the footprint radius
-export const RIVER_WIDTH = 0.16
-// world units
-const RIVER_DEPTH = 0.3
 // as a share of how far the side wall has dropped under the closest top
 // points to the rim, see outletDepth
 const MAX_NOTCH_DEPTH = 0.5
@@ -56,7 +52,7 @@ export function addRivers(
     triangles,
     footprint.length,
   )
-  const halfWidth = (RIVER_WIDTH * params.footprintRadius) / 2
+  const halfWidth = (params.riverWidth * params.footprintRadius) / 2
   const spacing = params.footprintRadius * params.topPointSpacing
   const channel = addChannelPoints(points, path, footprint, halfWidth, spacing)
   const { centerline } = channel
@@ -70,8 +66,13 @@ export function addRivers(
         pointHeights(channel.points, footprint, heightAt),
         channel,
         halfWidth,
-        RIVER_DEPTH,
-        outletDepth(footprint, underside, MIN_OUTLINE_DISTANCE * spacing),
+        params.riverDepth,
+        outletDepth(
+          footprint,
+          underside,
+          MIN_OUTLINE_DISTANCE * spacing,
+          params.riverDepth,
+        ),
       ),
       triangles: flipFlatTriangles(
         channel.points,
@@ -98,6 +99,7 @@ function outletDepth(
   footprint: Point2[],
   underside: Underside,
   clearance: number,
+  riverDepth: number,
 ) {
   const firstRing = underside.rings[0]
   let inset = 0
@@ -105,7 +107,7 @@ function outletDepth(
     inset = Math.max(inset, length(point) - length(firstRing[index]))
   })
   const wallDrop = underside.depths[0] * Math.min(clearance / inset, 1)
-  return Math.min(RIVER_DEPTH, MAX_NOTCH_DEPTH * wallDrop)
+  return Math.min(riverDepth, MAX_NOTCH_DEPTH * wallDrop)
 }
 
 function length(point: Point2) {

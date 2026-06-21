@@ -4,7 +4,6 @@ import type { Point2 } from '../footprint'
 import { generateIsland, type IslandMesh } from '../island'
 import { DEFAULT_PARAMS, type IslandParams } from '../params'
 import { createSurfaceLookup } from '../placement'
-import { RIVER_WIDTH } from '../river'
 
 const SEEDS = Array.from({ length: 30 }, (_, seed) => seed)
 // float32 positions
@@ -127,7 +126,7 @@ describe('river channels', () => {
       })
 
       it('have nothing near them lower than the bed', () => {
-        const width = RIVER_WIDTH * params.footprintRadius
+        const width = params.riverWidth * params.footprintRadius
         for (const { seed, island } of islands) {
           const { path } = island.rivers[0]
           const middle = path.map((vertex) => pointAt(island, vertex))
@@ -202,6 +201,34 @@ describe('river channels', () => {
           `seed ${seed} vertex ${vertex}`,
         ).toBeLessThan(TOLERANCE)
       }
+    }
+  })
+
+  it('have a bed as wide as the river width', () => {
+    for (const riverWidth of [0.08, 0.24]) {
+      const params = { ...DEFAULT_PARAMS, riverWidth }
+      const halfWidth = (riverWidth * params.footprintRadius) / 2
+      for (const seed of SEEDS.slice(0, 10)) {
+        const island = generateIsland(seed, params)
+        const { path, bed } = island.rivers[0]
+        const middle = path.map((vertex) => pointAt(island, vertex))
+        let widest = 0
+        for (const vertex of bed) {
+          const near = stretchesNear(pointAt(island, vertex), middle, Infinity)
+          widest = Math.max(widest, near[0].distance)
+        }
+        expect(widest, `seed ${seed}`).toBeCloseTo(halfWidth, 6)
+      }
+    }
+  })
+
+  it('cut deeper with a bigger river depth', () => {
+    for (const seed of SEEDS.slice(0, 10)) {
+      const [shallow, deep] = [0.2, 0.6].map((riverDepth) => {
+        const island = generateIsland(seed, { ...DEFAULT_PARAMS, riverDepth })
+        return heightAt(island, island.rivers[0].path[0])
+      })
+      expect(shallow - deep, `seed ${seed}`).toBeCloseTo(0.4, 5)
     }
   })
 

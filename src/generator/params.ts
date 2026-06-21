@@ -39,6 +39,10 @@ export type IslandParams = {
   undersideNoiseShare: number
 
   riverCount: number
+  // as a share of the footprint radius
+  riverWidth: number
+  // how far the bed is cut under the lowest ground beside it
+  riverDepth: number
 }
 
 // the values the generator was built and tuned with
@@ -88,6 +92,8 @@ export const DEFAULT_PARAMS: IslandParams = {
   undersideNoiseShare: 0.4,
 
   riverCount: 1,
+  riverWidth: 0.16,
+  riverDepth: 0.3,
 }
 
 type ParamRange = { min: number; max: number; integer?: boolean }
@@ -140,6 +146,8 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   undersideNoiseShare: { min: 0, max: 0.45 },
 
   riverCount: { min: 0, max: 1, integer: true },
+  riverWidth: { min: 0.04, max: 0.3 },
+  riverDepth: { min: 0, max: 2 },
 }
 
 // keeps every value inside PARAM_RANGES, with counts rounded to whole numbers.

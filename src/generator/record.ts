@@ -19,7 +19,11 @@ const PARAM_KEYS = Object.keys(PARAM_RANGES) as (keyof IslandParams)[]
 // version 2 came before rivers. its islands are what this version builds with
 // them off
 const RIVERLESS_VERSION = 2
-const RIVERS_OFF: Partial<IslandParams> = { riverCount: 0 }
+const RIVERS_OFF: Partial<IslandParams> = {
+  riverCount: 0,
+  riverWidth: DEFAULT_PARAMS.riverWidth,
+  riverDepth: DEFAULT_PARAMS.riverDepth,
+}
 const RIVERLESS_KEYS = PARAM_KEYS.filter(
   (key) => !Object.hasOwn(RIVERS_OFF, key),
 )

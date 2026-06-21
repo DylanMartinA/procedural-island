@@ -34,6 +34,8 @@ const BASE: IslandParams = {
   undersideNoiseFrequency: 0.5,
   undersideNoiseShare: 0.4,
   riverCount: 0,
+  riverWidth: 0.16,
+  riverDepth: 0.3,
 }
 
 const PARAM_SETS: Record<string, IslandParams> = {
@@ -97,7 +99,7 @@ describe('golden hashes', () => {
 
     it(`still match for the ${name} params from a version 2 record`, () => {
       const riverless = Object.fromEntries(
-        Object.entries(params).filter(([key]) => key !== 'riverCount'),
+        Object.entries(params).filter(([key]) => !key.startsWith('river')),
       )
       const hashes = SEEDS.map((seed) => {
         const json = JSON.stringify({
