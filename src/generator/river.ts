@@ -1,4 +1,9 @@
-import { addChannelPoints, carveChannel, distance } from './channel'
+import {
+  addChannelPoints,
+  carveChannel,
+  distance,
+  flipFlatTriangles,
+} from './channel'
 import type { Point2 } from './footprint'
 import type { TopSurface } from './mesh'
 import { createMinQueue } from './minQueue'
@@ -15,7 +20,7 @@ import type { Underside } from './underside'
 export const SOURCE_MIN_HEIGHT = 0.6
 export const SOURCE_MIN_INSET = 0.5
 // as a share of the footprint radius
-const RIVER_WIDTH = 0.16
+export const RIVER_WIDTH = 0.16
 // world units
 const RIVER_DEPTH = 0.3
 // as a share of how far the side wall has dropped under the closest top
@@ -66,7 +71,10 @@ export function addRivers(
         RIVER_DEPTH,
         outletDepth(footprint, underside, MIN_OUTLINE_DISTANCE * spacing),
       ),
-      triangles: topTriangles(channel.points, footprint, centerlineEdges),
+      triangles: flipFlatTriangles(
+        channel.points,
+        topTriangles(channel.points, footprint, centerlineEdges),
+      ),
     },
     rivers: [{ path: centerline }],
   }

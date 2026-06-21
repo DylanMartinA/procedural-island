@@ -77,11 +77,11 @@ const GOLDEN_HASHES: Record<string, string[]> = {
 }
 
 const RIVER_HASHES: Record<string, string[]> = {
-  base: ['2b3365cb', '3aa98543', 'c5507036', '4a9c0c5a', '0d601a01'],
-  small: ['fe18f900', 'd03c41b8', '4d1d1875', '0832a67c', '957db705'],
-  large: ['dba2589b', 'ceb63b0f', 'f1116b61', 'eb16ad1b', '4954c85a'],
-  terraced: ['7270d5f9', '9a410c8a', '64b7888c', 'fa8d65da', '331e7718'],
-  dense: ['e3544316', '5665b0f9', '39c93a14', '33c6b406', '720a3b7f'],
+  base: ['cce99da3', 'fcb88e7b', '1a827f57', 'a8d81d41', 'bfa4784d'],
+  small: ['dd34a9aa', 'ff86aa8c', 'b05960a6', 'eab0ba9a', 'e6ccacda'],
+  large: ['2f0fbd88', 'be17982d', '5b3b071d', 'c4ebcb08', '1e7b2508'],
+  terraced: ['679e4c69', '3f982683', 'b81c59b1', '303d24be', '48e2f2a1'],
+  dense: ['43420ef7', '6108b924', 'd7a81c6d', '794ca754', '0b95c6b0'],
 }
 
 describe('golden hashes', () => {

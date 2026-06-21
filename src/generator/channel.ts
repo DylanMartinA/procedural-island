@@ -1,5 +1,6 @@
 import type { Point2 } from './footprint'
 import { isClearInside } from './topPoints'
+import { turn, type Triangle } from './triangulate'
 
 const SMOOTHING_PASSES = 2
 // as shares of the half width
@@ -90,7 +91,20 @@ export function carveChannel(
   outletDepth: number,
 ) {
   const { points, centerline, crossSections } = channel
-  const levels = bedLevels(heights, channel, depth, -outletDepth)
+  const middle = centerline.map((vertex) => points[vertex])
+  const bankReach = halfWidth + BANK_WIDTH * halfWidth
+  const nearest = points.map((point) => nearestOnPolyline(point, middle))
+  // per station, across the channel and out over both banks. a bed under
+  // all of it leaves the eased banks rising from it on both sides, even where
+  // the river runs across a slope
+  const lowest = crossSections.map((section) =>
+    Math.min(...section.map((vertex) => heights[vertex])),
+  )
+  nearest.forEach(({ segment, distance }, vertex) => {
+    if (distance >= bankReach) return
+    lowest[segment] = Math.min(lowest[segment], heights[vertex])
+  })
+  const levels = bedLevels(lowest, channel, depth, -outletDepth)
   const carved = [...heights]
   crossSections.forEach((section, index) => {
     for (const vertex of section) {
@@ -98,33 +112,29 @@ export function carveChannel(
     }
   })
   const inChannel = new Set(crossSections.flat())
-  const middle = centerline.map((vertex) => points[vertex])
-  const bankWidth = BANK_WIDTH * halfWidth
-  for (let vertex = 0; vertex < points.length; vertex++) {
-    if (inChannel.has(vertex)) continue
-    const nearest = nearestOnPolyline(points[vertex], middle)
-    const reach = (nearest.distance - halfWidth) / bankWidth
-    if (reach >= 1) continue
-    const { segment, along } = nearest
+  nearest.forEach(({ segment, along, distance }, vertex) => {
+    if (inChannel.has(vertex) || distance >= bankReach) return
+    const reach = (distance - halfWidth) / (bankReach - halfWidth)
     const level =
       levels[segment] + (levels[segment + 1] - levels[segment]) * along
     const eased = level + (heights[vertex] - level) * smoothstep(reach)
     carved[vertex] = Math.min(carved[vertex], eased)
-  }
+  })
   return carved
 }
 
-// one per centerline vertex, at least depth under the lower of the banks
-// and always dropping toward the outlet. the floor keeps it from dropping
-// past the outlet before it gets there. it stays under the lowest bank met so
-// far and runs down to the outlet's level, which is under the rim
+// one per centerline vertex, at least depth under the lowest ground at each
+// station and always dropping toward the outlet. the floor keeps it from
+// dropping past the outlet before it gets there. it stays under the lowest
+// ground met so far and runs down to the outlet's level, which is under the
+// rim
 function bedLevels(
-  heights: number[],
+  lowest: number[],
   channel: ChannelPoints,
   depth: number,
   outletLevel: number,
 ) {
-  const { points, centerline, crossSections } = channel
+  const { points, centerline } = channel
   const remaining = centerline.map(() => 0)
   for (let index = centerline.length - 2; index >= 0; index--) {
     remaining[index] =
@@ -132,17 +142,56 @@ function bedLevels(
       distance(points[centerline[index]], points[centerline[index + 1]])
   }
   let bed = Infinity
-  let lowestBank = Infinity
-  const levels = crossSections.map((section, index) => {
+  let lowestSoFar = Infinity
+  const levels = lowest.map((ground, index) => {
     const run = index === 0 ? 0 : remaining[index - 1] - remaining[index]
-    const lowest = Math.min(...section.map((vertex) => heights[vertex]))
-    lowestBank = Math.min(lowestBank, lowest)
-    bed = Math.min(lowest - depth, bed - MIN_BED_SLOPE * run)
+    lowestSoFar = Math.min(lowestSoFar, ground)
+    bed = Math.min(ground - depth, bed - MIN_BED_SLOPE * run)
     const share = remaining[index] / remaining[0]
-    const floor = (lowestBank * share + outletLevel * (2 - share)) / 2
+    const floor = (lowestSoFar * share + outletLevel * (2 - share)) / 2
     return Math.max(bed, floor)
   })
   return [...levels, outletLevel]
+}
+
+// stations along a straight stretch line up exactly, and one landing on an
+// edge between two points already in leaves a triangle with no area. banks
+// either side break those up, but where none fit there's nothing to. the
+// edge the station lies on gets flipped, splitting the triangle across it
+// instead
+export function flipFlatTriangles(points: Point2[], triangles: Triangle[]) {
+  const result = triangles.map((triangle): Triangle => [...triangle])
+  result.forEach((triangle, index) => {
+    for (let corner = 0; corner < 3; corner++) {
+      const middle = triangle[corner]
+      const from = triangle[(corner + 1) % 3]
+      const to = triangle[(corner + 2) % 3]
+      if (!liesOn(points[middle], points[from], points[to])) continue
+      const neighbor = result.findIndex(
+        (other) =>
+          other.includes(from) && other.includes(to) && !other.includes(middle),
+      )
+      if (neighbor === -1) return
+      const across = result[neighbor].find(
+        (vertex) => vertex !== from && vertex !== to,
+      )!
+      result[index] = [from, across, middle]
+      result[neighbor] = [across, to, middle]
+      return
+    }
+  })
+  return result
+}
+
+// within rounding of the line between start and end, and between them
+function liesOn(point: Point2, start: Point2, end: Point2) {
+  const edgeX = end.x - start.x
+  const edgeY = end.y - start.y
+  const lengthSquared = edgeX * edgeX + edgeY * edgeY
+  if (Math.abs(turn(start, end, point)) > 1e-9 * lengthSquared) return false
+  const along =
+    ((point.x - start.x) * edgeX + (point.y - start.y) * edgeY) / lengthSquared
+  return along > 0 && along < 1
 }
 
 // chaikin, keeping both ends where they are
