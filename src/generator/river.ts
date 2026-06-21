@@ -1,32 +1,52 @@
+import {
+  addChannelPoints,
+  carveChannel,
+  distance,
+  flipFlatTriangles,
+} from './channel'
 import type { Point2 } from './footprint'
 import type { TopSurface } from './mesh'
 import { createMinQueue } from './minQueue'
+import type { IslandParams } from './params'
 import { createRng, RNG_STREAMS, streamSeed, type Rng } from './random'
 import { distanceToOutline } from './terrain'
+import { MIN_OUTLINE_DISTANCE, topTriangles } from './topPoints'
+import { pointHeights, type HeightField } from './topSurface'
 import type { Triangle } from './triangulate'
+import type { Underside } from './underside'
 
 // shares of the top's highest point and of the farthest any top point gets
 // from the rim
 export const SOURCE_MIN_HEIGHT = 0.6
 export const SOURCE_MIN_INSET = 0.5
+// as a share of the footprint radius
+export const RIVER_WIDTH = 0.16
+// world units
+const RIVER_DEPTH = 0.3
+// as a share of how far the side wall has dropped under the closest top
+// points to the rim, see outletDepth
+const MAX_NOTCH_DEPTH = 0.5
 
 export type River = {
-  // top vertices from the source downhill, see traceDownhill
+  // top vertices down the middle of the river, from the source to the rim
   path: number[]
 }
 
-// seed is the island's
-export function planRivers(
+// seed is the island's. the top comes back as it was with no river, and
+// rebuilt round the channel with one
+export function addRivers(
   seed: number,
-  riverCount: number,
+  params: IslandParams,
   top: TopSurface,
   footprint: Point2[],
-): River[] {
-  if (riverCount === 0) return []
+  heightAt: HeightField,
+  underside: Underside,
+): { top: TopSurface; rivers: River[] } {
+  if (params.riverCount === 0) return { top, rivers: [] }
   const rng = createRng(streamSeed(seed, RNG_STREAMS.river))
   const { points, heights, triangles } = top
   const source = pickRiverSource(points, heights, footprint, rng)
-  if (source === undefined) return []
+  if (source === undefined) return { top, rivers: [] }
   const path = traceDownhill(
     source,
     points,
@@ -34,7 +54,52 @@ export function planRivers(
     triangles,
     footprint.length,
   )
-  return [{ path }]
+  const halfWidth = (RIVER_WIDTH * params.footprintRadius) / 2
+  const spacing = params.footprintRadius * params.topPointSpacing
+  const channel = addChannelPoints(points, path, footprint, halfWidth, spacing)
+  const { centerline } = channel
+  const centerlineEdges = centerline
+    .slice(1)
+    .map((vertex, index): [number, number] => [centerline[index], vertex])
+  return {
+    top: {
+      points: channel.points,
+      heights: carveChannel(
+        pointHeights(channel.points, footprint, heightAt),
+        channel,
+        halfWidth,
+        RIVER_DEPTH,
+        outletDepth(footprint, underside, MIN_OUTLINE_DISTANCE * spacing),
+      ),
+      triangles: flipFlatTriangles(
+        channel.points,
+        topTriangles(channel.points, footprint, centerlineEdges),
+      ),
+    },
+    rivers: [{ path: centerline }],
+  }
+}
+
+// the side wall slopes from the rim down to the first ring, and nothing on
+// the top but the rim gets closer to the outline than clearance. with the
+// ring far in, a notch at full depth would leave the bed near the rim under
+// the wall, so it's held to the share of the drop the wall has made by then
+function outletDepth(
+  footprint: Point2[],
+  underside: Underside,
+  clearance: number,
+) {
+  const firstRing = underside.rings[0]
+  let inset = 0
+  footprint.forEach((point, index) => {
+    inset = Math.max(inset, length(point) - length(firstRing[index]))
+  })
+  const wallDrop = underside.depths[0] * Math.min(clearance / inset, 1)
+  return Math.min(RIVER_DEPTH, MAX_NOTCH_DEPTH * wallDrop)
+}
+
+function length(point: Point2) {
+  return Math.sqrt(point.x * point.x + point.y * point.y)
 }
 
 // a top point picked at random from the ones high up and well in from the
@@ -127,10 +192,4 @@ function vertexNeighbors(vertexCount: number, triangles: Triangle[]) {
     neighbors[c].add(a).add(b)
   }
   return neighbors
-}
-
-function distance(a: Point2, b: Point2) {
-  const offsetX = a.x - b.x
-  const offsetY = a.y - b.y
-  return Math.sqrt(offsetX * offsetX + offsetY * offsetY)
 }

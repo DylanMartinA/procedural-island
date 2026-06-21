@@ -16,6 +16,14 @@ export type IslandRecord = {
 
 const PARAM_KEYS = Object.keys(PARAM_RANGES) as (keyof IslandParams)[]
 
+// version 2 came before rivers. its islands are what this version builds with
+// them off
+const RIVERLESS_VERSION = 2
+const RIVERS_OFF: Partial<IslandParams> = { riverCount: 0 }
+const RIVERLESS_KEYS = PARAM_KEYS.filter(
+  (key) => !Object.hasOwn(RIVERS_OFF, key),
+)
+
 // the seed and params the generator will actually use, so the record matches
 // what got built
 export function createIslandRecord(
@@ -48,7 +56,10 @@ export function loadIslandRecord(json: string): IslandRecord {
   if (typeof generatorVersion !== 'number') {
     throw new Error('island record has no generator version')
   }
-  if (generatorVersion !== GENERATOR_VERSION) {
+  if (
+    generatorVersion !== GENERATOR_VERSION &&
+    generatorVersion !== RIVERLESS_VERSION
+  ) {
     throw new Error(
       `island record is from generator version ${generatorVersion}, ` +
         `this is version ${GENERATOR_VERSION}`,
@@ -62,20 +73,29 @@ export function loadIslandRecord(json: string): IslandRecord {
   if (seed < 0 || seed > MAX_SEED) {
     throw new Error(`island record seed ${seed} is outside 0 to ${MAX_SEED}`)
   }
-  return { seed, generatorVersion, params: clampParams(readParams(params)) }
+  // loads as the current version, since that builds the same island from it
+  const read =
+    generatorVersion === RIVERLESS_VERSION
+      ? { ...readParams(params, RIVERLESS_KEYS), ...RIVERS_OFF }
+      : readParams(params, PARAM_KEYS)
+  return {
+    seed,
+    generatorVersion: GENERATOR_VERSION,
+    params: clampParams(read as IslandParams),
+  }
 }
 
-function readParams(value: unknown) {
+function readParams(value: unknown, keys: (keyof IslandParams)[]) {
   if (!isPlainObject(value)) {
     throw new Error('island record params should be a json object')
   }
   const unknownKey = Object.keys(value).find(
-    (key) => !Object.hasOwn(PARAM_RANGES, key),
+    (key) => !keys.includes(key as keyof IslandParams),
   )
   if (unknownKey !== undefined) {
     throw new Error(`island record has an unknown param ${unknownKey}`)
   }
-  const entries = PARAM_KEYS.map((key) => {
+  const entries = keys.map((key) => {
     const field = value[key]
     if (field === undefined) {
       throw new Error(`island record is missing param ${key}`)
@@ -87,7 +107,7 @@ function readParams(value: unknown) {
     }
     return [key, field]
   })
-  return Object.fromEntries(entries) as IslandParams
+  return Object.fromEntries(entries) as Partial<IslandParams>
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {

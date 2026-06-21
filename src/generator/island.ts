@@ -4,7 +4,7 @@ import { buildIslandMesh, type MeshArrays } from './mesh'
 import { computeVertexNormals } from './normals'
 import { clampParams, DEFAULT_PARAMS, type IslandParams } from './params'
 import { createRng } from './random'
-import { planRivers, type River } from './river'
+import { addRivers, type River } from './river'
 import { describeTerrain, type TerrainMetadata } from './terrain'
 import { topPoints, topTriangles } from './topPoints'
 import { createHeightField, pointHeights } from './topSurface'
@@ -30,10 +30,18 @@ export function generateIsland(
   // the jitter draws come after everything else, so the top points didn't
   // move the footprint or the underside for any seed
   const points = topPoints(footprint, rng, settings)
-  const triangles = topTriangles(points, footprint)
-  const heights = pointHeights(points, footprint, heightAt)
-  const top = { points, heights, triangles }
-  const rivers = planRivers(seed, settings.riverCount, top, footprint)
+  const { top, rivers } = addRivers(
+    seed,
+    settings,
+    {
+      points,
+      heights: pointHeights(points, footprint, heightAt),
+      triangles: topTriangles(points, footprint),
+    },
+    footprint,
+    heightAt,
+    underside,
+  )
   const { positions, indices } = buildIslandMesh(top, underside)
   const normals = computeVertexNormals(positions, indices)
   return {
@@ -43,14 +51,14 @@ export function generateIsland(
     faceColors: faceColors(
       positions,
       indices,
-      triangles.length,
+      top.triangles.length,
       underside.strataStarts,
     ),
     terrain: describeTerrain(
       positions,
       indices,
-      points,
-      triangles.length,
+      top.points,
+      top.triangles.length,
       footprint,
     ),
     rivers,

@@ -12,6 +12,7 @@ const ROUND = {
   footprintElongation: 1,
   footprintLobeChance: 0,
   heightNoiseAmplitude: 0,
+  riverCount: 0,
 }
 
 function topDistances(positions: Float32Array, topVertexCount: number) {
@@ -56,7 +57,11 @@ describe('terrain metadata', () => {
 
   it('gives flat ground no slope', () => {
     for (const seed of SEEDS) {
-      const flat = generateIsland(seed, { ...DEFAULT_PARAMS, plateauHeight: 0 })
+      const flat = generateIsland(seed, {
+        ...DEFAULT_PARAMS,
+        plateauHeight: 0,
+        riverCount: 0,
+      })
       for (const slope of flat.terrain.slopes) expect(slope).toBe(0)
 
       // the round plateau runs 3.3 out at the defaults, and a vertex's faces

@@ -11,7 +11,7 @@ const JITTER = 0.3
 // nothing but the edge circles below, points slipped in right next to outline
 // points and made slivers along the rim down to about 1 degree. at half a
 // spacing the smallest angles there come out about as big as the interior's
-const MIN_OUTLINE_DISTANCE = 0.5
+export const MIN_OUTLINE_DISTANCE = 0.5
 
 // a jittered grid over the footprint's bounding box, keeping the points that
 // land strictly inside it and clear of the outline. every grid spot draws its
@@ -41,15 +41,20 @@ export function interiorPoints(footprint: Point2[], rng: Rng, spacing: number) {
         x: (column + 0.5 + rng.range(-JITTER, JITTER)) * spacing,
         y: (row + 0.5 + rng.range(-JITTER, JITTER)) * spacing,
       }
-      const distance = Math.sqrt(point.x * point.x + point.y * point.y)
-      if (distance >= footprintRadiusAt(footprint, point)) continue
-      if (crowdsOutline(footprint, point, MIN_OUTLINE_DISTANCE * spacing)) {
-        continue
-      }
-      points.push(point)
+      if (isClearInside(footprint, point, spacing)) points.push(point)
     }
   }
   return points
+}
+
+export function isClearInside(
+  footprint: Point2[],
+  point: Point2,
+  spacing: number,
+) {
+  const distance = Math.sqrt(point.x * point.x + point.y * point.y)
+  if (distance >= footprintRadiusAt(footprint, point)) return false
+  return !crowdsOutline(footprint, point, MIN_OUTLINE_DISTANCE * spacing)
 }
 
 // the outline goes first, so outline point i is top point i. the underside
@@ -66,6 +71,7 @@ export function topPoints(footprint: Point2[], rng: Rng, params: IslandParams) {
 export function topTriangles(
   points: Point2[],
   footprint: Point2[],
+  channelEdges: [number, number][] = [],
 ): Triangle[] {
   const outlineEdges = footprint.map((_, index): [number, number] => [
     index,
@@ -75,7 +81,10 @@ export function topTriangles(
   // out of the triangulation on their own at the defaults. thin spikes and
   // hard stretching crowd an edge with the outline's own points across the
   // way though, so those get flipped back in
-  const triangles = insertEdges(points, triangulate(points), outlineEdges)
+  const triangles = insertEdges(points, triangulate(points), [
+    ...outlineEdges,
+    ...channelEdges,
+  ])
   return triangles.filter(([a, b, c]) => {
     const centroid = {
       x: (points[a].x + points[b].x + points[c].x) / 3,
