@@ -53,6 +53,7 @@ export function generateIsland(
       indices,
       top.triangles.length,
       underside.strataStarts,
+      new Set(rivers.flatMap((river) => river.bed)),
     ),
     terrain: describeTerrain(
       positions,

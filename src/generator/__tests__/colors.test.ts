@@ -61,7 +61,7 @@ describe('faceColors', () => {
       flatTriangle(1),
       flatTriangle(2),
     ])
-    const colors = faceColors(positions, indices, 3, [])
+    const colors = faceColors(positions, indices, 3, [], new Set())
     expectColor(colorOf(colors, 0), PALETTE.grassLow)
     expectColor(
       colorOf(colors, 1),
@@ -89,7 +89,7 @@ describe('faceColors', () => {
       slopedTriangle(0.5),
       flatTriangle(2),
     ])
-    const colors = faceColors(positions, indices, 4, [])
+    const colors = faceColors(positions, indices, 4, [], new Set())
     const peak = 2
     const grassAt = (triangle: number) => {
       const height = positions[indices[triangle * 3 + 2] * 3 + 1] / 3
@@ -115,7 +115,7 @@ describe('faceColors', () => {
       ...quad(2, 3.5),
       quad(4, 5)[0],
     ])
-    const colors = faceColors(positions, indices, 1, [2, 4])
+    const colors = faceColors(positions, indices, 1, [2, 4], new Set())
     const { strata } = PALETTE
     for (const triangle of [1, 2, 3, 4]) {
       expectColor(colorOf(colors, triangle), strata[0])
@@ -132,7 +132,7 @@ describe('faceColors', () => {
       (depth) => quad(depth + 0.2, depth + 0.8)[0],
     )
     const { positions, indices } = buildMesh([flatTriangle(0), ...faces])
-    const colors = faceColors(positions, indices, 1, strataStarts)
+    const colors = faceColors(positions, indices, 1, strataStarts, new Set())
     const { strata } = PALETTE
     const expected = [0, 1, 2, 3, 4, 0, 1, strata.length - 1]
     expected.forEach((band, stratum) => {
@@ -146,9 +146,26 @@ describe('faceColors', () => {
       flatTriangle(0),
       flatTriangle(-2),
     ])
-    const colors = faceColors(positions, indices, 2, [])
+    const colors = faceColors(positions, indices, 2, [], new Set())
     expectColor(colorOf(colors, 0), PALETTE.grassLow)
     expectColor(colorOf(colors, 1), PALETTE.grassLow)
+  })
+
+  it('colors faces on a riverbed and the faces touching it', () => {
+    const { positions, indices } = buildMesh([
+      flatTriangle(0),
+      flatTriangle(0),
+      flatTriangle(0),
+      flatTriangle(0),
+    ])
+    // all of the first triangle's corners, two of the second's, one of the
+    // third's
+    const riverbed = new Set([0, 1, 2, 3, 4, 6])
+    const colors = faceColors(positions, indices, 4, [], riverbed)
+    expectColor(colorOf(colors, 0), PALETTE.riverbed)
+    expectColor(colorOf(colors, 1), PALETTE.riverBank)
+    expectColor(colorOf(colors, 2), PALETTE.riverBank)
+    expectColor(colorOf(colors, 3), PALETTE.grassLow)
   })
 })
 
@@ -167,5 +184,29 @@ describe('island colors', () => {
         }
       }
     }
+  })
+
+  it('has riverbed faces only where there is a river', () => {
+    function riverbedFaces(riverCount: number) {
+      const { faceColors, terrain } = generateIsland(42, {
+        ...DEFAULT_PARAMS,
+        riverCount,
+      })
+      let count = 0
+      for (let face = 0; face < terrain.topTriangleCount; face++) {
+        const color = colorOf(faceColors, face)
+        if (
+          color.every(
+            (channel, index) =>
+              channel === Math.fround(PALETTE.riverbed[index]),
+          )
+        ) {
+          count++
+        }
+      }
+      return count
+    }
+    expect(riverbedFaces(1)).toBeGreaterThan(0)
+    expect(riverbedFaces(0)).toBe(0)
   })
 })

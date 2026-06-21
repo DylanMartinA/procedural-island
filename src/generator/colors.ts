@@ -9,12 +9,14 @@ const DIRT_FLATTEST = 0.6
 // every face sharing it, so the strata bands and the dirt smeared out over
 // whole ring gaps. one per face keeps the edges sharp. the top's triangles come
 // first in indices, the rest are the underside. strataStarts are depths below
-// the rim, see Underside
+// the rim, see Underside. riverbed is the top vertices on rivers' beds, see
+// River
 export function faceColors(
   positions: Float32Array,
   indices: Uint32Array,
   topTriangleCount: number,
   strataStarts: number[],
+  riverbed: Set<number>,
 ) {
   const triangleCount = indices.length / 3
   const heights = new Float64Array(triangleCount)
@@ -41,6 +43,13 @@ export function faceColors(
     const height = heights[triangle]
     if (triangle >= topTriangleCount) {
       colors.set(strataColor(-height, strataStarts), triangle * 3)
+      continue
+    }
+    const corners = indices.subarray(triangle * 3, triangle * 3 + 3)
+    const onBed = [...corners].filter((vertex) => riverbed.has(vertex)).length
+    if (onBed > 0) {
+      const color = onBed === 3 ? PALETTE.riverbed : PALETTE.riverBank
+      colors.set(color, triangle * 3)
       continue
     }
     // at plateau height 0 the whole top is flat at 0 and there's no range

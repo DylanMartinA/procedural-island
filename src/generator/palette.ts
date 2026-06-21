@@ -36,4 +36,7 @@ export const PALETTE = {
   // underside's greys so they still read against the grass
   rockDark: rgb(128, 122, 116),
   rockLight: rgb(172, 166, 156),
+  // a river's flat bed, and the faces rising from it to the ground either side
+  riverbed: rgb(112, 104, 90),
+  riverBank: rgb(142, 118, 80),
 }

@@ -30,6 +30,8 @@ const MAX_NOTCH_DEPTH = 0.5
 export type River = {
   // top vertices down the middle of the river, from the source to the rim
   path: number[]
+  // top vertices across its flat bed, the middle and both edges
+  bed: number[]
 }
 
 // seed is the island's. the top comes back as it was with no river, and
@@ -76,7 +78,15 @@ export function addRivers(
         topTriangles(channel.points, footprint, centerlineEdges),
       ),
     },
-    rivers: [{ path: centerline }],
+    rivers: [
+      {
+        path: centerline,
+        bed: [
+          ...channel.crossSections.flat(),
+          centerline[centerline.length - 1],
+        ],
+      },
+    ],
   }
 }
 
