@@ -1,6 +1,7 @@
 import {
   addChannelPoints,
   carveChannel,
+  channelReach,
   distance,
   flipFlatTriangles,
 } from './channel'
@@ -28,6 +29,9 @@ export type River = {
   path: number[]
   // top vertices across its flat bed, the middle and both edges
   bed: number[]
+  // world units out either side of the middle to where the banks meet the
+  // ground
+  reach: number
 }
 
 // seed is the island's. the top comes back as it was with no river, and
@@ -86,6 +90,7 @@ export function addRivers(
           ...channel.crossSections.flat(),
           centerline[centerline.length - 1],
         ],
+        reach: channelReach(halfWidth),
       },
     ],
   }
