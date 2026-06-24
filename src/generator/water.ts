@@ -5,8 +5,10 @@ import type { MeshArrays } from './mesh'
 import { computeVertexNormals } from './normals'
 import type { River } from './river'
 
-// world units over the bed
-const WATER_HEIGHT = 0.1
+// of the way from the bed up to the banks
+const WATER_SHARE = 0.5
+// halvings of an edge when finding the shore on it
+const SHORE_STEPS = 24
 
 // the rivers' surfaces, or undefined with none. each is the island's own top
 // triangles round its river, keeping what's under the water and cut off where
@@ -46,52 +48,61 @@ function addRiverWater(
   }
 
   const middle = river.path.map(pointOf)
-  const levels = river.path.map((vertex) => heightOf(vertex) + WATER_HEIGHT)
-  // how far each top vertex sits over the water, under it when negative.
-  // past the banks the ground can drop under the water's level again, so
-  // there it counts as at least as far over as it is past them
-  const overWater = new Float64Array(vertexCount)
-  for (let vertex = 0; vertex < vertexCount; vertex++) {
-    const { segment, along, distance } = nearestOnPolyline(
-      pointOf(vertex),
-      middle,
-    )
+  const levels = waterLevels(river.path.map(heightOf), river.banks)
+  // the water's level over a point, and how far ground at the given height
+  // there sits over it, under it when negative. past the banks the ground can
+  // drop under the water's level again, so there it counts as at least as far
+  // over as it is past them
+  function waterAt(point: Point2, ground: number) {
+    const { segment, along, distance } = nearestOnPolyline(point, middle)
     const level =
       levels[segment] + (levels[segment + 1] - levels[segment]) * along
-    overWater[vertex] = Math.max(
-      heightOf(vertex) - level,
-      distance - river.reach,
-    )
+    return { level, over: Math.max(ground - level, distance - river.reach) }
   }
+  const water = Array.from({ length: vertexCount }, (_, vertex) =>
+    waterAt(pointOf(vertex), heightOf(vertex)),
+  )
 
   // keyed by top vertex for the wet ones, and past them by the edge a shore
   // point is on, so neighboring triangles share them
   const made = new Map<number, number>()
   function addVertex(key: number, x: number, y: number, z: number) {
-    let index = made.get(key)
-    if (index === undefined) {
-      index = positions.length / 3
-      positions.push(x, y, z)
-      made.set(key, index)
-    }
+    const index = positions.length / 3
+    positions.push(x, y, z)
+    made.set(key, index)
     return index
   }
   function wetVertex(vertex: number) {
+    const known = made.get(vertex)
+    if (known !== undefined) return known
     const { x, y } = pointOf(vertex)
-    return addVertex(vertex, x, heightOf(vertex) - overWater[vertex], y)
+    return addVertex(vertex, x, water[vertex].level, y)
   }
-  // where the ground comes up through the water along an edge
+  // where the ground along an edge comes up out of the water, or the edge
+  // leaves the banks. the level changes along the river, so it's searched for
+  // rather than worked out from the two ends
   function shoreVertex(wet: number, dry: number) {
-    const share = overWater[wet] / (overWater[wet] - overWater[dry])
+    const key = vertexCount * (1 + Math.min(wet, dry)) + Math.max(wet, dry)
+    const known = made.get(key)
+    if (known !== undefined) return known
     const from = pointOf(wet)
     const to = pointOf(dry)
-    const key = vertexCount * (1 + Math.min(wet, dry)) + Math.max(wet, dry)
-    return addVertex(
-      key,
-      from.x + (to.x - from.x) * share,
-      heightOf(wet) + (heightOf(dry) - heightOf(wet)) * share,
-      from.y + (to.y - from.y) * share,
-    )
+    function pointAlong(share: number) {
+      return {
+        x: from.x + (to.x - from.x) * share,
+        y: from.y + (to.y - from.y) * share,
+      }
+    }
+    let wetShare = 0
+    let dryShare = 1
+    for (let step = 0; step < SHORE_STEPS; step++) {
+      const share = (wetShare + dryShare) / 2
+      const ground = heightOf(wet) + (heightOf(dry) - heightOf(wet)) * share
+      if (waterAt(pointAlong(share), ground).over < 0) wetShare = share
+      else dryShare = share
+    }
+    const shore = pointAlong(dryShare)
+    return addVertex(key, shore.x, waterAt(shore, 0).level, shore.y)
   }
 
   for (let triangle = 0; triangle < terrain.topTriangleCount; triangle++) {
@@ -100,9 +111,9 @@ function addRiverWater(
     for (let corner = 0; corner < 3; corner++) {
       const from = corners[corner]
       const to = corners[(corner + 1) % 3]
-      const fromWet = overWater[from] < 0
+      const fromWet = water[from].over < 0
       if (fromWet) outline.push(wetVertex(from))
-      if (fromWet !== overWater[to] < 0) {
+      if (fromWet !== water[to].over < 0) {
         outline.push(fromWet ? shoreVertex(from, to) : shoreVertex(to, from))
       }
     }
@@ -110,4 +121,22 @@ function addRiverWater(
       indices.push(outline[0], outline[corner], outline[corner + 1])
     }
   }
+}
+
+// one per path vertex, a share of the way from the bed up to the banks. the
+// banks can rise faster than the bed drops, so it's held to dropping at least
+// half as much as the bed does from one to the next. the bed always drops, so
+// the water stays over it
+function waterLevels(beds: number[], banks: number[]) {
+  const levels: number[] = []
+  beds.forEach((bed, index) => {
+    const level = bed + WATER_SHARE * (banks[index] - bed)
+    if (index === 0) {
+      levels.push(level)
+      return
+    }
+    const dropped = levels[index - 1] - (beds[index - 1] - bed) / 2
+    levels.push(Math.min(level, dropped))
+  })
+  return levels
 }

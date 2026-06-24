@@ -29,6 +29,9 @@ export type River = {
   path: number[]
   // top vertices across its flat bed, the middle and both edges
   bed: number[]
+  // one per path vertex, the lowest ground beside the river there before it
+  // was cut, out to where its banks meet the ground. the rim's 0 at the end
+  banks: number[]
   // world units out either side of the middle to where the banks meet the
   // ground
   reach: number
@@ -63,21 +66,22 @@ export function addRivers(
   const centerlineEdges = centerline
     .slice(1)
     .map((vertex, index): [number, number] => [centerline[index], vertex])
+  const carved = carveChannel(
+    pointHeights(channel.points, footprint, heightAt),
+    channel,
+    halfWidth,
+    params.riverDepth,
+    outletDepth(
+      footprint,
+      underside,
+      MIN_OUTLINE_DISTANCE * spacing,
+      params.riverDepth,
+    ),
+  )
   return {
     top: {
       points: channel.points,
-      heights: carveChannel(
-        pointHeights(channel.points, footprint, heightAt),
-        channel,
-        halfWidth,
-        params.riverDepth,
-        outletDepth(
-          footprint,
-          underside,
-          MIN_OUTLINE_DISTANCE * spacing,
-          params.riverDepth,
-        ),
-      ),
+      heights: carved.heights,
       triangles: flipFlatTriangles(
         channel.points,
         topTriangles(channel.points, footprint, centerlineEdges),
@@ -90,6 +94,7 @@ export function addRivers(
           ...channel.crossSections.flat(),
           centerline[centerline.length - 1],
         ],
+        banks: carved.banks,
         reach: channelReach(halfWidth),
       },
     ],

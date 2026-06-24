@@ -106,7 +106,8 @@ export function channelReach(halfWidth: number) {
 
 // everything across the channel goes down to the bed, and the ground past
 // the banks eases down to meet it. that takes the rim too where the river
-// runs out over it, notched to outletDepth under its usual level
+// runs out over it, notched to outletDepth under its usual level. banks is
+// per centerline vertex, the lowest ground the channel was cut into there
 export function carveChannel(
   heights: number[],
   channel: ChannelPoints,
@@ -144,7 +145,7 @@ export function carveChannel(
     const eased = level + (heights[vertex] - level) * smoothstep(reach)
     carved[vertex] = Math.min(carved[vertex], eased)
   })
-  return carved
+  return { heights: carved, banks: [...lowest, 0] }
 }
 
 // one per centerline vertex, at least depth under the lowest ground at each
