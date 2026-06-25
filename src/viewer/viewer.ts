@@ -62,6 +62,7 @@ export function startViewer() {
   }
   const params = { ...DEFAULT_PARAMS }
   const propParams = { treeDensity: 1 }
+  const waterParams = { flow: 1 }
   // kept from the last single view regenerate, which fills them in before
   // anything reads them, so the props can be rebuilt on their own
   let generated: IslandMesh
@@ -122,7 +123,7 @@ export function startViewer() {
       terrainTime = islandDone - started
       placementTime = performance.now() - islandDone
       replaceIslandGeometry(island, generated)
-      waterLayer.update(buildWater(generated))
+      waterLayer.update(buildWater(generated, waterParams.flow))
       zoneOverlay.update(placements)
       rebuildProps()
       return

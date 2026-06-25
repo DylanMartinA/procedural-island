@@ -5,20 +5,26 @@ import type { MeshArrays } from './mesh'
 import { computeVertexNormals } from './normals'
 import type { River } from './river'
 
-// of the way from the bed up to the banks
+// of the way from the bed up to the banks at full flow
 const WATER_SHARE = 0.5
 // halvings of an edge when finding the shore on it
 const SHORE_STEPS = 24
 
 // the rivers' surfaces, or undefined with none. each is the island's own top
 // triangles round its river, keeping what's under the water and cut off where
-// the ground rises out of it, so the edge follows the banks
-export function buildWater(island: IslandMesh): MeshArrays | undefined {
-  if (island.rivers.length === 0) return undefined
+// the ground rises out of it, so the edge follows the banks. flow runs from 0,
+// a dry riverbed and no water at all, to 1. like treeDensity it's a hook for
+// Elaris's growth stages, a river could fill up as its island grows
+export function buildWater(
+  island: IslandMesh,
+  flow: number,
+): MeshArrays | undefined {
+  if (island.rivers.length === 0 || flow <= 0) return undefined
+  const share = WATER_SHARE * Math.min(flow, 1)
   const positions: number[] = []
   const indices: number[] = []
   for (const river of island.rivers) {
-    addRiverWater(island, river, positions, indices)
+    addRiverWater(island, river, share, positions, indices)
   }
   const positionArray = new Float32Array(positions)
   const indexArray = new Uint32Array(indices)
@@ -32,6 +38,7 @@ export function buildWater(island: IslandMesh): MeshArrays | undefined {
 function addRiverWater(
   island: IslandMesh,
   river: River,
+  share: number,
   positions: number[],
   indices: number[],
 ) {
@@ -48,7 +55,7 @@ function addRiverWater(
   }
 
   const middle = river.path.map(pointOf)
-  const levels = waterLevels(river.path.map(heightOf), river.banks)
+  const levels = waterLevels(river.path.map(heightOf), river.banks, share)
   // the water's level over a point, and how far ground at the given height
   // there sits over it, under it when negative. past the banks the ground can
   // drop under the water's level again, so there it counts as at least as far
@@ -123,14 +130,14 @@ function addRiverWater(
   }
 }
 
-// one per path vertex, a share of the way from the bed up to the banks. the
+// one per path vertex, share of the way from the bed up to the banks. the
 // banks can rise faster than the bed drops, so it's held to dropping at least
 // half as much as the bed does from one to the next. the bed always drops, so
 // the water stays over it
-function waterLevels(beds: number[], banks: number[]) {
+function waterLevels(beds: number[], banks: number[], share: number) {
   const levels: number[] = []
   beds.forEach((bed, index) => {
-    const level = bed + WATER_SHARE * (banks[index] - bed)
+    const level = bed + share * (banks[index] - bed)
     if (index === 0) {
       levels.push(level)
       return
