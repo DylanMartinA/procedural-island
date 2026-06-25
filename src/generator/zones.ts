@@ -1,5 +1,6 @@
-// open ground takes trees, rocky ground rocks, and steep or rim ground nothing
-export type Zone = 'open' | 'rocky' | 'steep' | 'rim'
+// open ground takes trees, rocky ground rocks, and steep, rim or river ground
+// nothing
+export type Zone = 'open' | 'rocky' | 'steep' | 'rim' | 'river'
 
 // the terrain metadata at one spot
 export type Ground = {

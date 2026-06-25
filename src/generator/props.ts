@@ -20,7 +20,7 @@ const ROCK_SCALE = { min: 0.7, max: 1.4 }
 
 export type PropKind = 'tree' | 'rock'
 
-// what each zone takes. steep and rim ground take nothing
+// what each zone takes. steep, rim and river ground take nothing
 const ZONE_PROPS: Partial<Record<Zone, PropKind>> = {
   open: 'tree',
   rocky: 'rock',

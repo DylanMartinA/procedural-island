@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { nearestOnPolyline } from '../channel'
 import type { Point2 } from '../footprint'
 import { generateIsland, type IslandMesh } from '../island'
 import { DEFAULT_PARAMS, type IslandParams } from '../params'
@@ -53,6 +54,37 @@ describe('placement zones', () => {
           expect(faceSlope).toBeLessThanOrEqual(limit)
         }
       }
+    }
+  })
+})
+
+describe('river placements', () => {
+  it('are the ones in a river or on its banks', () => {
+    for (const seed of SEEDS) {
+      const island = generateIsland(seed)
+      const { path, reach } = island.rivers[0]
+      const { positions } = island
+      const middle = path.map((vertex) => ({
+        x: positions[vertex * 3],
+        y: positions[vertex * 3 + 2],
+      }))
+      const placements = placeOnIsland(island, seed)
+      let inRiver = 0
+      for (const { position, zone } of placements) {
+        const point = { x: position.x, y: position.z }
+        const near = nearestOnPolyline(point, middle).distance < reach
+        expect(zone === 'river', `seed ${seed}`).toBe(near)
+        if (near) inRiver++
+      }
+      expect(inRiver, `seed ${seed}`).toBeGreaterThan(0)
+    }
+  })
+
+  it('are left out with rivers off', () => {
+    for (const seed of SEEDS) {
+      const params = { ...DEFAULT_PARAMS, riverCount: 0 }
+      const zones = place(seed, params).map(({ zone }) => zone)
+      expect(zones).not.toContain('river')
     }
   })
 })
