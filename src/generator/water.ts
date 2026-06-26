@@ -61,9 +61,8 @@ function addRiverWater(
   // drop under the water's level again, so there it counts as at least as far
   // over as it is past them
   function waterAt(point: Point2, ground: number) {
-    const { segment, along, distance } = nearestOnPolyline(point, middle)
-    const level =
-      levels[segment] + (levels[segment + 1] - levels[segment]) * along
+    const level = blendAlongPath(middle, levels, point)
+    const { distance } = nearestOnPolyline(point, middle)
     return { level, over: Math.max(ground - level, distance - river.reach) }
   }
   const water = Array.from({ length: vertexCount }, (_, vertex) =>
@@ -146,4 +145,27 @@ function waterLevels(beds: number[], banks: number[], share: number) {
     levels.push(Math.min(level, dropped))
   })
   return levels
+}
+
+// one value per path vertex blended at a point, each weighted by how close
+// its vertex is. going by the nearest stretch alone jumped from one
+// stretch's values to the next's on the inside of bends, which left shore
+// points under the ground there
+export function blendAlongPath(
+  middle: Point2[],
+  values: number[],
+  point: Point2,
+) {
+  let blended = 0
+  let totalWeight = 0
+  for (let index = 0; index < middle.length; index++) {
+    const offsetX = middle[index].x - point.x
+    const offsetY = middle[index].y - point.y
+    const squared = offsetX * offsetX + offsetY * offsetY
+    if (squared === 0) return values[index]
+    const weight = 1 / (squared * squared)
+    blended += weight * values[index]
+    totalWeight += weight
+  }
+  return blended / totalWeight
 }
