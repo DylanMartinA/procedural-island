@@ -31,10 +31,11 @@ export function addChannelPoints(
 ): ChannelPoints {
   const outlet = path[path.length - 1]
   const smoothed = smoothPath(path.map((vertex) => points[vertex]))
-  const stations = resample(smoothed, halfWidth).filter((station) =>
+  const clear = resample(smoothed, halfWidth).filter((station) =>
     isClearInside(footprint, station, spacing),
   )
-  const middle = [...stations, points[outlet]]
+  const middle = cutHairpins([...clear, points[outlet]], 2 * halfWidth)
+  const stations = middle.slice(0, -1)
   const interior = points
     .slice(footprint.length)
     .filter(
@@ -80,9 +81,33 @@ export function addChannelPoints(
   }
 }
 
+// where the river doubles back to within a width of itself, the two
+// stretches' beds would overlap. the loop between them gets cut off
+function cutHairpins(middle: Point2[], width: number) {
+  const kept: Point2[] = []
+  let index = 0
+  while (index < middle.length) {
+    kept.push(middle[index])
+    let next = index + 1
+    for (let later = middle.length - 1; later >= index + 3; later--) {
+      if (distance(middle[index], middle[later]) >= width) continue
+      next = later
+      break
+    }
+    index = next
+  }
+  return kept
+}
+
+// how far out from the river's middle its banks reach
+export function channelReach(halfWidth: number) {
+  return halfWidth + BANK_WIDTH * halfWidth
+}
+
 // everything across the channel goes down to the bed, and the ground past
 // the banks eases down to meet it. that takes the rim too where the river
-// runs out over it, notched to outletDepth under its usual level
+// runs out over it, notched to outletDepth under its usual level. banks is
+// per centerline vertex, the lowest ground the channel was cut into there
 export function carveChannel(
   heights: number[],
   channel: ChannelPoints,
@@ -92,7 +117,7 @@ export function carveChannel(
 ) {
   const { points, centerline, crossSections } = channel
   const middle = centerline.map((vertex) => points[vertex])
-  const bankReach = halfWidth + BANK_WIDTH * halfWidth
+  const bankReach = channelReach(halfWidth)
   const nearest = points.map((point) => nearestOnPolyline(point, middle))
   // per station, across the channel and out over both banks. a bed under
   // all of it leaves the eased banks rising from it on both sides, even where
@@ -120,7 +145,7 @@ export function carveChannel(
     const eased = level + (heights[vertex] - level) * smoothstep(reach)
     carved[vertex] = Math.min(carved[vertex], eased)
   })
-  return carved
+  return { heights: carved, banks: [...lowest, 0] }
 }
 
 // one per centerline vertex, at least depth under the lowest ground at each
@@ -234,7 +259,7 @@ function resample(polyline: Point2[], step: number) {
 }
 
 // which segment the nearest point is on, and how far along it
-function nearestOnPolyline(point: Point2, polyline: Point2[]) {
+export function nearestOnPolyline(point: Point2, polyline: Point2[]) {
   let nearest = { segment: 0, along: 0, distance: Infinity }
   for (let segment = 0; segment + 1 < polyline.length; segment++) {
     const start = polyline[segment]

@@ -1,3 +1,4 @@
+import { nearestOnPolyline } from './channel'
 import type { Point2 } from './footprint'
 import type { IslandMesh } from './island'
 import { poissonDisk } from './poisson'
@@ -25,13 +26,21 @@ export type Placement = {
 // kept out of generateIsland, so what sits on an island can change without
 // rebuilding it. seed is the island's. its placement stream doesn't care how
 // many draws the terrain took, so params that leave the outline alone leave
-// the placements where they were
+// the placements where they were. ones in a river or on its banks are in
+// the river zone, which takes nothing
 export function placeOnIsland(island: IslandMesh, seed: number): Placement[] {
   const { positions, indices, terrain } = island
+  function pointOf(vertex: number) {
+    return { x: positions[vertex * 3], y: positions[vertex * 3 + 2] }
+  }
   const outline: Point2[] = []
   for (let vertex = 0; vertex < terrain.rimVertexCount; vertex++) {
-    outline.push({ x: positions[vertex * 3], y: positions[vertex * 3 + 2] })
+    outline.push(pointOf(vertex))
   }
+  const rivers = island.rivers.map(({ path, reach }) => ({
+    middle: path.map(pointOf),
+    reach,
+  }))
   const rng = createRng(streamSeed(seed, RNG_STREAMS.placement))
   const samples = poissonDisk(outline, rng, PLACEMENT_SPACING)
   let peak = 0
@@ -58,12 +67,17 @@ export function placeOnIsland(island: IslandMesh, seed: number): Placement[] {
     // a quarter of the placements sat on a face steeper than their zone
     // allowed, some by nearly 30 degrees
     const faceSlope = (Math.acos(normal.y) * 180) / Math.PI
-    const zone = classifyGround({
-      slope: Math.max(interpolate(terrain.slopes), faceSlope),
-      // a flat top has no height range, same as in colors.ts
-      heightFraction: peak > 0 ? height / peak : 0,
-      edgeDistance: interpolate(terrain.edgeDistances),
-    })
+    const inRiver = rivers.some(
+      ({ middle, reach }) => nearestOnPolyline(sample, middle).distance < reach,
+    )
+    const zone = inRiver
+      ? 'river'
+      : classifyGround({
+          slope: Math.max(interpolate(terrain.slopes), faceSlope),
+          // a flat top has no height range, same as in colors.ts
+          heightFraction: peak > 0 ? height / peak : 0,
+          edgeDistance: interpolate(terrain.edgeDistances),
+        })
     return {
       position: { x: sample.x, y: height, z: sample.y },
       normal,

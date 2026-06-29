@@ -125,6 +125,23 @@ describe('river channels', () => {
         }
       })
 
+      it('never come back within a width of themselves', () => {
+        const width = params.riverWidth * params.footprintRadius
+        for (const { seed, island } of islands) {
+          const middle = island.rivers[0].path.map((vertex) =>
+            pointAt(island, vertex),
+          )
+          middle.forEach((point, index) => {
+            for (const later of middle.slice(index + 3)) {
+              expect(
+                Math.hypot(later.x - point.x, later.y - point.y),
+                `seed ${seed} from ${index}`,
+              ).toBeGreaterThanOrEqual(width)
+            }
+          })
+        }
+      })
+
       it('have nothing near them lower than the bed', () => {
         const width = params.riverWidth * params.footprintRadius
         for (const { seed, island } of islands) {

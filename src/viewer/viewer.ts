@@ -17,6 +17,7 @@ import { generateIsland, type IslandMesh } from '../generator/island'
 import { DEFAULT_PARAMS } from '../generator/params'
 import { placeOnIsland, type Placement } from '../generator/placement'
 import { scatterProps } from '../generator/props'
+import { buildWater } from '../generator/water'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
 import { createPanel } from './gui'
@@ -25,6 +26,7 @@ import { createPropsLayer } from './props'
 import { seedFromQuery, writeSeedToUrl } from './seed'
 import { createStatsPanel } from './stats'
 import { createViewSwitcher, pickGridIslands } from './views'
+import { createWaterLayer } from './water'
 import { createZoneOverlay } from './zoneOverlay'
 
 // soft blue overhead easing into a warm haze below, light enough that the
@@ -60,6 +62,7 @@ export function startViewer() {
   }
   const params = { ...DEFAULT_PARAMS }
   const propParams = { treeDensity: 1 }
+  const waterParams = { flow: 1 }
   // kept from the last single view regenerate, which fills them in before
   // anything reads them, so the props can be rebuilt on their own
   let generated: IslandMesh
@@ -78,6 +81,8 @@ export function startViewer() {
   const zoneOverlay = createZoneOverlay()
   zoneOverlay.points.visible = view.zones
   single.add(zoneOverlay.points)
+  const waterLayer = createWaterLayer()
+  single.add(waterLayer.group)
   const grid = createCompareGrid()
   scene.add(grid.group)
   const statsPanel = createStatsPanel()
@@ -118,6 +123,7 @@ export function startViewer() {
       terrainTime = islandDone - started
       placementTime = performance.now() - islandDone
       replaceIslandGeometry(island, generated)
+      waterLayer.update(buildWater(generated, waterParams.flow))
       zoneOverlay.update(placements)
       rebuildProps()
       return

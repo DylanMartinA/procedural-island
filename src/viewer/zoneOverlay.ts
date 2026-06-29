@@ -14,6 +14,7 @@ const ZONE_COLORS: Record<Zone, string> = {
   rocky: '#ffd23f',
   steep: '#ff8a1f',
   rim: '#ff2d8a',
+  river: '#3d5bff',
 }
 // world units. a quarter of the placement spacing keeps neighbors apart
 const DOT_SIZE = 0.25
