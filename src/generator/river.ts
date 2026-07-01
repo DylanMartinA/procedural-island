@@ -32,6 +32,8 @@ export type River = {
   // one per path vertex, the lowest ground beside the river there before it
   // was cut, out to where its banks meet the ground. the rim's 0 at the end
   banks: number[]
+  // world units across its flat bed
+  width: number
   // world units out either side of the middle to where the banks meet the
   // ground
   reach: number
@@ -95,6 +97,7 @@ export function addRivers(
           centerline[centerline.length - 1],
         ],
         banks: carved.banks,
+        width: 2 * halfWidth,
         reach: channelReach(halfWidth),
       },
     ],

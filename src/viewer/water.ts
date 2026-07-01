@@ -1,6 +1,7 @@
 import {
   BufferAttribute,
   BufferGeometry,
+  DoubleSide,
   Group,
   Mesh,
   MeshStandardMaterial,
@@ -8,6 +9,7 @@ import {
 import type { MeshArrays } from '../generator/mesh'
 
 const WATER_COLOR = '#5f9ec4'
+const FALLS_COLOR = '#cfe6f5'
 
 // everything water on the island, kept off the island's own mesh. see through
 // enough that the bed shows under it
@@ -21,11 +23,28 @@ export function createWaterLayer() {
   })
   const surface = new Mesh(new BufferGeometry(), material)
   group.add(surface)
+  // seen from behind too, through the gap between it and the cliff
+  const fallsMaterial = new MeshStandardMaterial({
+    color: FALLS_COLOR,
+    transparent: true,
+    opacity: 0.7,
+    side: DoubleSide,
+  })
+  const falls = new Mesh(new BufferGeometry(), fallsMaterial)
+  group.add(falls)
 
-  function update(water: MeshArrays | undefined) {
-    surface.geometry.dispose()
-    surface.geometry =
-      water === undefined ? new BufferGeometry() : meshGeometry(water)
+  function update(
+    water: MeshArrays | undefined,
+    waterfalls: MeshArrays | undefined,
+  ) {
+    for (const [mesh, arrays] of [
+      [surface, water],
+      [falls, waterfalls],
+    ] as const) {
+      mesh.geometry.dispose()
+      mesh.geometry =
+        arrays === undefined ? new BufferGeometry() : meshGeometry(arrays)
+    }
   }
 
   return { group, update }

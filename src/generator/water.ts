@@ -20,11 +20,11 @@ export function buildWater(
   flow: number,
 ): MeshArrays | undefined {
   if (island.rivers.length === 0 || flow <= 0) return undefined
-  const share = WATER_SHARE * Math.min(flow, 1)
   const positions: number[] = []
   const indices: number[] = []
   for (const river of island.rivers) {
-    addRiverWater(island, river, share, positions, indices)
+    const levels = riverLevels(island, river, flow)
+    addRiverWater(island, river, levels, positions, indices)
   }
   const positionArray = new Float32Array(positions)
   const indexArray = new Uint32Array(indices)
@@ -38,7 +38,7 @@ export function buildWater(
 function addRiverWater(
   island: IslandMesh,
   river: River,
-  share: number,
+  levels: number[],
   positions: number[],
   indices: number[],
 ) {
@@ -55,7 +55,6 @@ function addRiverWater(
   }
 
   const middle = river.path.map(pointOf)
-  const levels = waterLevels(river.path.map(heightOf), river.banks, share)
   // the water's level over a point, and how far ground at the given height
   // there sits over it, under it when negative. past the banks the ground can
   // drop under the water's level again, so there it counts as at least as far
@@ -129,11 +128,14 @@ function addRiverWater(
   }
 }
 
-// one per path vertex, share of the way from the bed up to the banks. the
-// banks can rise faster than the bed drops, so it's held to dropping at least
-// half as much as the bed does from one to the next. the bed always drops, so
-// the water stays over it
-function waterLevels(beds: number[], banks: number[], share: number) {
+// the water's level over each path vertex, a share of the way from the bed
+// up to the banks that grows with the flow. the banks can rise faster than
+// the bed drops, so it's held to dropping at least half as much as the bed
+// does from one to the next. the bed always drops, so the water stays over it
+export function riverLevels(island: IslandMesh, river: River, flow: number) {
+  const share = WATER_SHARE * Math.min(flow, 1)
+  const beds = river.path.map((vertex) => island.positions[vertex * 3 + 1])
+  const banks = river.banks
   const levels: number[] = []
   beds.forEach((bed, index) => {
     const level = bed + share * (banks[index] - bed)
