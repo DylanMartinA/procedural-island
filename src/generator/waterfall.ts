@@ -4,9 +4,14 @@ import { computeVertexNormals } from './normals'
 import type { River } from './river'
 import { riverLevels } from './water'
 
-// world units the falls drop, and down them between rows of vertices
+// world units under the rim where the falls have faded out, and down them
+// between rows of vertices
 const FALL_DISTANCE = 6
 const ROW_SPACING = 0.25
+// shares of the way down where it starts fading, and of its width it's lost
+// by the bottom
+const FADE_START = 0.4
+const THINNING = 0.6
 // world units it runs down the cliff before leaving it, and how far off the
 // cliff it keeps while on it
 const WALL_DROP = 0.75
@@ -16,17 +21,23 @@ const WALL_GAP = 0.05
 const SWING_OUT = 0.8
 const SWING_DROP = 1.5
 
+export type Waterfalls = MeshArrays & {
+  // one per vertex, from 1 where it leaves the rim to 0 where it's gone
+  alphas: Float32Array
+}
+
 // a ribbon hanging off the rim where each river runs out over it, as wide as
-// the river, or undefined with no river or no flow
+// the river there, or undefined with no river or no flow
 export function buildWaterfalls(
   island: IslandMesh,
   flow: number,
-): MeshArrays | undefined {
+): Waterfalls | undefined {
   if (island.rivers.length === 0 || flow <= 0) return undefined
   const positions: number[] = []
+  const alphas: number[] = []
   const indices: number[] = []
   for (const river of island.rivers) {
-    addFall(island, river, flow, positions, indices)
+    addFall(island, river, flow, { positions, alphas, indices })
   }
   const positionArray = new Float32Array(positions)
   const indexArray = new Uint32Array(indices)
@@ -34,6 +45,7 @@ export function buildWaterfalls(
     positions: positionArray,
     normals: computeVertexNormals(positionArray, indexArray),
     indices: indexArray,
+    alphas: new Float32Array(alphas),
   }
 }
 
@@ -43,9 +55,9 @@ function addFall(
   island: IslandMesh,
   river: River,
   flow: number,
-  positions: number[],
-  indices: number[],
+  arrays: { positions: number[]; alphas: number[]; indices: number[] },
 ) {
+  const { positions, alphas, indices } = arrays
   const rimCount = island.terrain.rimVertexCount
   const outlet = river.path[river.path.length - 1]
   const before = (outlet + rimCount - 1) % rimCount
@@ -54,16 +66,16 @@ function addFall(
   const acrossX = p[after * 3] - p[before * 3]
   const acrossZ = p[after * 3 + 2] - p[before * 3 + 2]
   const acrossLength = Math.sqrt(acrossX * acrossX + acrossZ * acrossZ)
-  const halfWidth = river.width / 2
-  const offsetX = (acrossX / acrossLength) * halfWidth
-  const offsetZ = (acrossZ / acrossLength) * halfWidth
+  const acrossUnitX = acrossX / acrossLength
+  const acrossUnitZ = acrossZ / acrossLength
   const levels = riverLevels(island, river, flow)
   const top = levels[levels.length - 1]
   const cliff = cliffUnder(island, outlet)
   const rows = Math.round(FALL_DISTANCE / ROW_SPACING)
   const first = positions.length / 3
   for (let row = 0; row <= rows; row++) {
-    const drop = (row / rows) * FALL_DISTANCE
+    const share = row / rows
+    const drop = share * (FALL_DISTANCE + top)
     const out =
       drop <= WALL_DROP
         ? cliff.outAt(top - drop) + WALL_GAP
@@ -71,7 +83,13 @@ function addFall(
     const x = cliff.outwardX * out
     const z = cliff.outwardZ * out
     const y = top - drop
+    const halfWidth = (river.width / 2) * (1 - THINNING * share)
+    const offsetX = acrossUnitX * halfWidth
+    const offsetZ = acrossUnitZ * halfWidth
     positions.push(x - offsetX, y, z - offsetZ, x + offsetX, y, z + offsetZ)
+    const fade = Math.max((share - FADE_START) / (1 - FADE_START), 0)
+    const alpha = 1 - fade * fade * (3 - 2 * fade)
+    alphas.push(alpha, alpha)
   }
   for (let row = 0; row < rows; row++) {
     const left = first + row * 2
