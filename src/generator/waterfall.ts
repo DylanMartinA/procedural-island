@@ -7,6 +7,14 @@ import { riverLevels } from './water'
 // world units the falls drop, and down them between rows of vertices
 const FALL_DISTANCE = 6
 const ROW_SPACING = 0.25
+// world units it runs down the cliff before leaving it, and how far off the
+// cliff it keeps while on it
+const WALL_DROP = 0.75
+const WALL_GAP = 0.05
+// world units it swings out from the cliff after leaving it, and how far it
+// drops while it does
+const SWING_OUT = 0.8
+const SWING_DROP = 1.5
 
 // a ribbon hanging off the rim where each river runs out over it, as wide as
 // the river, or undefined with no river or no flow
@@ -51,16 +59,75 @@ function addFall(
   const offsetZ = (acrossZ / acrossLength) * halfWidth
   const levels = riverLevels(island, river, flow)
   const top = levels[levels.length - 1]
+  const cliff = cliffUnder(island, outlet)
   const rows = Math.round(FALL_DISTANCE / ROW_SPACING)
   const first = positions.length / 3
   for (let row = 0; row <= rows; row++) {
-    const x = p[outlet * 3]
-    const y = top - (row / rows) * FALL_DISTANCE
-    const z = p[outlet * 3 + 2]
+    const drop = (row / rows) * FALL_DISTANCE
+    const out =
+      drop <= WALL_DROP
+        ? cliff.outAt(top - drop) + WALL_GAP
+        : cliff.outAt(top - WALL_DROP) + WALL_GAP + swing(drop - WALL_DROP)
+    const x = cliff.outwardX * out
+    const z = cliff.outwardZ * out
+    const y = top - drop
     positions.push(x - offsetX, y, z - offsetZ, x + offsetX, y, z + offsetZ)
   }
   for (let row = 0; row < rows; row++) {
     const left = first + row * 2
     indices.push(left, left + 1, left + 2, left + 1, left + 3, left + 2)
   }
+}
+
+// the side wall straight down from a rim vertex, through the same point of
+// each underside ring, which all lie out along one direction from the
+// center. outAt gives how far out along it the wall is at a height
+function cliffUnder(island: IslandMesh, rimVertex: number) {
+  const { positions, terrain } = island
+  const rimCount = terrain.rimVertexCount
+  // the tips and the hub after the rings never add up to a whole ring more
+  const ringCount = Math.floor(
+    (positions.length / 3 - terrain.topVertexCount) / rimCount,
+  )
+  const profile: { out: number; height: number }[] = []
+  for (let level = 0; level <= ringCount; level++) {
+    const vertex =
+      level === 0
+        ? rimVertex
+        : terrain.topVertexCount + (level - 1) * rimCount + rimVertex
+    const x = positions[vertex * 3]
+    const z = positions[vertex * 3 + 2]
+    profile.push({
+      out: Math.sqrt(x * x + z * z),
+      height: positions[vertex * 3 + 1],
+    })
+  }
+  const rimX = positions[rimVertex * 3]
+  const rimZ = positions[rimVertex * 3 + 2]
+
+  function outAt(height: number) {
+    if (height >= profile[0].height) return profile[0].out
+    for (let level = 1; level < profile.length; level++) {
+      const upper = profile[level - 1]
+      const lower = profile[level]
+      if (height < lower.height) continue
+      const share = (upper.height - height) / (upper.height - lower.height)
+      return upper.out + (lower.out - upper.out) * share
+    }
+    return profile[profile.length - 1].out
+  }
+
+  return {
+    outwardX: rimX / profile[0].out,
+    outwardZ: rimZ / profile[0].out,
+    outAt,
+  }
+}
+
+// how far out from where it left the cliff it's swung by the time it's
+// dropped this much further. it leaves heading straight down and ends up
+// falling straight down again, so there's no kink at either end
+function swing(drop: number) {
+  const share = Math.min(drop / SWING_DROP, 1)
+  return SWING_OUT * share * share * (3 - 2 * share)
 }
