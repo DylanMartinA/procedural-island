@@ -126,7 +126,7 @@ export function startViewer() {
       replaceIslandGeometry(island, generated)
       waterLayer.update(
         buildWater(generated, waterParams.flow),
-        buildWaterfalls(generated, waterParams.flow),
+        buildWaterfalls(generated, view.seed, waterParams.flow),
       )
       zoneOverlay.update(placements)
       rebuildProps()

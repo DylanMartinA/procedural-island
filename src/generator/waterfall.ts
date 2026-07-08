@@ -1,6 +1,7 @@
 import type { IslandMesh } from './island'
 import type { MeshArrays } from './mesh'
 import { computeVertexNormals } from './normals'
+import { createRng, RNG_STREAMS, streamSeed, type Rng } from './random'
 import type { River } from './river'
 import { riverLevels } from './water'
 
@@ -12,6 +13,10 @@ const ROW_SPACING = 0.25
 // by the bottom
 const FADE_START = 0.4
 const THINNING = 0.6
+// per fall, and world units in and out from it the cloud reaches where it
+// starts fading, twice that at the bottom
+const MIST_POINTS = 60
+const MIST_DEPTH = 0.3
 // world units it runs down the cliff before leaving it, and how far off the
 // cliff it keeps while on it
 const WALL_DROP = 0.75
@@ -21,31 +26,40 @@ const WALL_GAP = 0.05
 const SWING_OUT = 0.8
 const SWING_DROP = 1.5
 
+type FallArrays = Record<'positions' | 'alphas' | 'indices' | 'mist', number[]>
+
 export type Waterfalls = MeshArrays & {
   // one per vertex, from 1 where it leaves the rim to 0 where it's gone
   alphas: Float32Array
+  // three per point, round where each fall fades out
+  mist: Float32Array
 }
 
 // a ribbon hanging off the rim where each river runs out over it, as wide as
-// the river there, or undefined with no river or no flow
+// the river there, or undefined with no river or no flow. seed is the
+// island's, the mist has a stream of its own
 export function buildWaterfalls(
   island: IslandMesh,
+  seed: number,
   flow: number,
 ): Waterfalls | undefined {
   if (island.rivers.length === 0 || flow <= 0) return undefined
-  const positions: number[] = []
-  const alphas: number[] = []
-  const indices: number[] = []
-  for (const river of island.rivers) {
-    addFall(island, river, flow, { positions, alphas, indices })
+  const rng = createRng(streamSeed(seed, RNG_STREAMS.mist))
+  const arrays: FallArrays = {
+    positions: [],
+    alphas: [],
+    indices: [],
+    mist: [],
   }
-  const positionArray = new Float32Array(positions)
-  const indexArray = new Uint32Array(indices)
+  for (const river of island.rivers) addFall(island, river, flow, rng, arrays)
+  const positions = new Float32Array(arrays.positions)
+  const indices = new Uint32Array(arrays.indices)
   return {
-    positions: positionArray,
-    normals: computeVertexNormals(positionArray, indexArray),
-    indices: indexArray,
-    alphas: new Float32Array(alphas),
+    positions,
+    normals: computeVertexNormals(positions, indices),
+    indices,
+    alphas: new Float32Array(arrays.alphas),
+    mist: new Float32Array(arrays.mist),
   }
 }
 
@@ -55,9 +69,10 @@ function addFall(
   island: IslandMesh,
   river: River,
   flow: number,
-  arrays: { positions: number[]; alphas: number[]; indices: number[] },
+  rng: Rng,
+  arrays: FallArrays,
 ) {
-  const { positions, alphas, indices } = arrays
+  const { positions, alphas, indices, mist } = arrays
   const rimCount = island.terrain.rimVertexCount
   const outlet = river.path[river.path.length - 1]
   const before = (outlet + rimCount - 1) % rimCount
@@ -71,18 +86,21 @@ function addFall(
   const levels = riverLevels(island, river, flow)
   const top = levels[levels.length - 1]
   const cliff = cliffUnder(island, outlet)
-  const rows = Math.round(FALL_DISTANCE / ROW_SPACING)
-  const first = positions.length / 3
-  for (let row = 0; row <= rows; row++) {
-    const share = row / rows
+  // the middle of the fall a share of the way down it
+  function middleAt(share: number) {
     const drop = share * (FALL_DISTANCE + top)
     const out =
       drop <= WALL_DROP
         ? cliff.outAt(top - drop) + WALL_GAP
         : cliff.outAt(top - WALL_DROP) + WALL_GAP + swing(drop - WALL_DROP)
-    const x = cliff.outwardX * out
-    const z = cliff.outwardZ * out
-    const y = top - drop
+    return { x: cliff.outwardX * out, y: top - drop, z: cliff.outwardZ * out }
+  }
+
+  const rows = Math.round(FALL_DISTANCE / ROW_SPACING)
+  const first = positions.length / 3
+  for (let row = 0; row <= rows; row++) {
+    const share = row / rows
+    const { x, y, z } = middleAt(share)
     const halfWidth = (river.width / 2) * (1 - THINNING * share)
     const offsetX = acrossUnitX * halfWidth
     const offsetZ = acrossUnitZ * halfWidth
@@ -94,6 +112,19 @@ function addFall(
   for (let row = 0; row < rows; row++) {
     const left = first + row * 2
     indices.push(left, left + 1, left + 2, left + 1, left + 3, left + 2)
+  }
+
+  // spreading wider the further down the fade it is
+  for (let point = 0; point < MIST_POINTS; point++) {
+    const spread = rng.next()
+    const { x, y, z } = middleAt(FADE_START + (1 - FADE_START) * spread)
+    const across = rng.range(-1, 1) * (river.width / 2) * (1 + spread)
+    const outward = rng.range(-1, 1) * MIST_DEPTH * (1 + spread)
+    mist.push(
+      x + acrossUnitX * across + cliff.outwardX * outward,
+      y,
+      z + acrossUnitZ * across + cliff.outwardZ * outward,
+    )
   }
 }
 

@@ -5,12 +5,17 @@ import {
   Group,
   Mesh,
   MeshStandardMaterial,
+  Points,
+  PointsMaterial,
 } from 'three'
 import type { MeshArrays } from '../generator/mesh'
 import type { Waterfalls } from '../generator/waterfall'
 
 const WATER_COLOR = '#5f9ec4'
 const FALLS_COLOR = '#cfe6f5'
+const MIST_COLOR = '#f2f7fb'
+// world units
+const MIST_SIZE = 0.2
 
 // everything water on the island, kept off the island's own mesh. see through
 // enough that the bed shows under it
@@ -36,6 +41,15 @@ export function createWaterLayer() {
   })
   const falls = new Mesh(new BufferGeometry(), fallsMaterial)
   group.add(falls)
+  const mistMaterial = new PointsMaterial({
+    color: MIST_COLOR,
+    size: MIST_SIZE,
+    transparent: true,
+    opacity: 0.5,
+    depthWrite: false,
+  })
+  const mist = new Points(new BufferGeometry(), mistMaterial)
+  group.add(mist)
 
   function update(
     water: MeshArrays | undefined,
@@ -45,10 +59,15 @@ export function createWaterLayer() {
     surface.geometry =
       water === undefined ? new BufferGeometry() : meshGeometry(water)
     falls.geometry.dispose()
-    falls.geometry =
-      waterfalls === undefined
-        ? new BufferGeometry()
-        : fadingGeometry(waterfalls)
+    mist.geometry.dispose()
+    falls.geometry = new BufferGeometry()
+    mist.geometry = new BufferGeometry()
+    if (waterfalls === undefined) return
+    falls.geometry = fadingGeometry(waterfalls)
+    mist.geometry.setAttribute(
+      'position',
+      new BufferAttribute(waterfalls.mist, 3),
+    )
   }
 
   return { group, update }
