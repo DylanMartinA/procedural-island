@@ -7,7 +7,7 @@ import { riverLevels } from './water'
 
 // world units under the rim where the falls have faded out, and down them
 // between rows of vertices
-const FALL_DISTANCE = 6
+export const FALL_DISTANCE = 6
 const ROW_SPACING = 0.25
 // shares of the way down where it starts fading, and of its width it's lost
 // by the bottom
