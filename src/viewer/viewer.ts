@@ -18,6 +18,7 @@ import { DEFAULT_PARAMS } from '../generator/params'
 import { placeOnIsland, type Placement } from '../generator/placement'
 import { scatterProps } from '../generator/props'
 import { buildWater } from '../generator/water'
+import { buildWaterfalls } from '../generator/waterfall'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
 import { createPanel } from './gui'
@@ -123,7 +124,10 @@ export function startViewer() {
       terrainTime = islandDone - started
       placementTime = performance.now() - islandDone
       replaceIslandGeometry(island, generated)
-      waterLayer.update(buildWater(generated, waterParams.flow))
+      waterLayer.update(
+        buildWater(generated, waterParams.flow),
+        buildWaterfalls(generated, view.seed, waterParams.flow),
+      )
       zoneOverlay.update(placements)
       rebuildProps()
       return
