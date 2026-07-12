@@ -11,7 +11,7 @@ import {
 import type { MeshArrays } from '../generator/mesh'
 import type { Water } from '../generator/water'
 import type { Waterfalls } from '../generator/waterfall'
-import { createRipples } from './waterMotion'
+import { createDriftingMist, createRipples, createStreaks } from './waterMotion'
 
 const WATER_COLOR = '#5f9ec4'
 const FALLS_COLOR = '#cfe6f5'
@@ -51,9 +51,12 @@ export function createWaterLayer() {
     transparent: true,
     opacity: 0.5,
     depthWrite: false,
+    vertexColors: true,
   })
   const mist = new Points(new BufferGeometry(), mistMaterial)
   group.add(mist)
+  let streaks: ReturnType<typeof createStreaks> | undefined
+  let drifting: ReturnType<typeof createDriftingMist> | undefined
 
   function update(
     water: Water | undefined,
@@ -73,18 +76,34 @@ export function createWaterLayer() {
     mist.geometry.dispose()
     falls.geometry = new BufferGeometry()
     mist.geometry = new BufferGeometry()
+    streaks = undefined
+    drifting = undefined
     if (waterfalls === undefined) return
-    falls.geometry = fadingGeometry(waterfalls)
+    streaks = createStreaks(waterfalls)
+    falls.geometry = meshGeometry(waterfalls)
+    falls.geometry.setAttribute('color', new BufferAttribute(streaks.colors, 4))
+    drifting = createDriftingMist(waterfalls.mist)
     mist.geometry.setAttribute(
       'position',
-      new BufferAttribute(waterfalls.mist, 3),
+      new BufferAttribute(drifting.positions, 3),
     )
+    mist.geometry.setAttribute('color', new BufferAttribute(drifting.colors, 4))
   }
 
   function animate(seconds: number) {
-    if (ripples === undefined) return
-    ripples.at(seconds)
-    surface.geometry.getAttribute('position').needsUpdate = true
+    if (ripples !== undefined) {
+      ripples.at(seconds)
+      surface.geometry.getAttribute('position').needsUpdate = true
+    }
+    if (streaks !== undefined) {
+      streaks.at(seconds)
+      falls.geometry.getAttribute('color').needsUpdate = true
+    }
+    if (drifting !== undefined) {
+      drifting.at(seconds)
+      mist.geometry.getAttribute('position').needsUpdate = true
+      mist.geometry.getAttribute('color').needsUpdate = true
+    }
   }
 
   return { group, update, animate }
@@ -95,15 +114,5 @@ function meshGeometry(mesh: MeshArrays) {
   geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3))
   geometry.setAttribute('normal', new BufferAttribute(mesh.normals, 3))
   geometry.setIndex(new BufferAttribute(mesh.indices, 1))
-  return geometry
-}
-
-function fadingGeometry(waterfalls: Waterfalls) {
-  const geometry = meshGeometry(waterfalls)
-  const colors = new Float32Array(waterfalls.alphas.length * 4).fill(1)
-  waterfalls.alphas.forEach((alpha, vertex) => {
-    colors[vertex * 4 + 3] = alpha
-  })
-  geometry.setAttribute('color', new BufferAttribute(colors, 4))
   return geometry
 }
