@@ -122,6 +122,23 @@ describe('river channels', () => {
         expect(rivers.length).toBeGreaterThan(SEEDS.length / 2)
       })
 
+      it('keep their banks off each other on the same island', () => {
+        for (const { seed, island, river } of rivers) {
+          const middle = river.path.map((vertex) => pointAt(island, vertex))
+          for (const other of island.rivers) {
+            if (other === river) continue
+            for (const vertex of other.path) {
+              const { distance } = stretchesNear(
+                pointAt(island, vertex),
+                middle,
+                Infinity,
+              )[0]
+              expect(distance, `seed ${seed}`).toBeGreaterThan(2 * river.reach)
+            }
+          }
+        }
+      })
+
       it('have a bed that keeps dropping all the way out over the rim', () => {
         for (const { seed, island, river } of rivers) {
           const { path } = river
@@ -251,8 +268,12 @@ describe('river channels', () => {
         const island = generateIsland(seed, { ...DEFAULT_PARAMS, riverDepth })
         return island.rivers.map(({ path }) => heightAt(island, path[0]))
       })
+      // by the difference in depth, unless the floor easing the bed out to
+      // the rim is what holds it up there
       shallow.forEach((source, river) => {
-        expect(source - deep[river], `seed ${seed}`).toBeCloseTo(0.4, 5)
+        const deeper = source - deep[river]
+        expect(deeper, `seed ${seed}`).toBeGreaterThan(0)
+        expect(deeper, `seed ${seed}`).toBeLessThanOrEqual(0.4 + TOLERANCE)
       })
     }
   })

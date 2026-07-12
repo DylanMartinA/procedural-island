@@ -56,32 +56,38 @@ export function addRivers(
   if (params.maxRivers === 0) return { top, rivers: [] }
   const rng = createRng(streamSeed(seed, RNG_STREAMS.river))
   const { points, heights, triangles } = top
-  const first = pickRiverSource(points, heights, footprint, rng)
+  const halfWidth = (params.riverWidth * params.footprintRadius) / 2
+  const reach = channelReach(halfWidth)
+  const spacing = params.footprintRadius * params.topPointSpacing
+  let ends = riverEnds(points, footprint, underside, halfWidth, spacing)
+  const first = pickRiverSource(points, heights, footprint, rng, ends.blocked)
   if (first === undefined) return { top, rivers: [] }
   // drawn after the first source, so an island that gets one river gets the
   // one it would have had before there could be more
   const count = rng.int(0, params.maxRivers)
-  const halfWidth = (params.riverWidth * params.footprintRadius) / 2
-  const reach = channelReach(halfWidth)
-  const spacing = params.footprintRadius * params.topPointSpacing
-  const ends = riverEnds(points, footprint, underside, halfWidth, spacing)
   const paths: number[][] = []
   for (let river = 0; river < count; river++) {
     const source =
-      river === 0 ? first : pickRiverSource(points, heights, footprint, rng)!
+      river === 0
+        ? first
+        : pickRiverSource(points, heights, footprint, rng, ends.blocked)
+    if (source === undefined) break
     const path = traceDownhill(source, points, heights, triangles, ends)
     if (path === undefined) continue
-    // one whose banks would run into an earlier one's is left out
+    paths.push(path)
+    // the next one keeps its channel and banks off this one's. the room for
+    // smoothing covers how far a channel can stray from its path
     const middle = path.map((vertex) => points[vertex])
-    const crowded = paths.some(
-      (other) =>
-        polylineGap(
-          middle,
-          other.map((vertex) => points[vertex]),
-        ) <
-        2 * reach,
+    const blocked = ends.blocked.map(
+      (off, vertex) =>
+        off ||
+        nearestOnPolyline(points[vertex], middle).distance <
+          2 * reach + spacing,
     )
-    if (!crowded) paths.push(path)
+    ends = {
+      outlets: ends.outlets.map((outlet, vertex) => outlet && !blocked[vertex]),
+      blocked,
+    }
   }
   if (paths.length === 0) return { top, rivers: [] }
 
@@ -184,18 +190,6 @@ function riverEnds(
   }
 }
 
-// the closest any point on one polyline comes to the other
-function polylineGap(first: Point2[], second: Point2[]) {
-  let gap = Infinity
-  for (const point of first) {
-    gap = Math.min(gap, nearestOnPolyline(point, second).distance)
-  }
-  for (const point of second) {
-    gap = Math.min(gap, nearestOnPolyline(point, first).distance)
-  }
-  return gap
-}
-
 // the side wall slopes from the rim down to the first ring, and nothing on
 // the top but the rim gets closer to the outline than clearance. with the
 // ring far in, a notch at full depth would leave the bed near the rim under
@@ -220,12 +214,13 @@ function length(point: Point2) {
 }
 
 // a top point picked at random from the ones high up and well in from the
-// rim, or undefined when none are both
+// rim and not blocked, or undefined when there are none
 export function pickRiverSource(
   points: Point2[],
   heights: number[],
   footprint: Point2[],
   rng: Rng,
+  blocked: boolean[],
 ) {
   const insets = points.map((point) => distanceToOutline(point, footprint))
   const peak = Math.max(...heights)
@@ -234,6 +229,7 @@ export function pickRiverSource(
   for (let vertex = footprint.length; vertex < points.length; vertex++) {
     if (heights[vertex] < SOURCE_MIN_HEIGHT * peak) continue
     if (insets[vertex] < SOURCE_MIN_INSET * deepest) continue
+    if (blocked[vertex]) continue
     candidates.push(vertex)
   }
   if (candidates.length === 0) return undefined
