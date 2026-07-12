@@ -4,6 +4,7 @@ import {
   channelReach,
   distance,
   flipFlatTriangles,
+  nearestOnPolyline,
 } from './channel'
 import type { Point2 } from './footprint'
 import type { TopSurface } from './mesh'
@@ -23,6 +24,9 @@ export const SOURCE_MIN_INSET = 0.5
 // as a share of how far the side wall has dropped under the closest top
 // points to the rim, see outletDepth
 const MAX_NOTCH_DEPTH = 0.5
+// world units the rim either side of an outlet can stick out past it, within
+// the river's width
+export const MAX_INLET_DEPTH = 0.25
 
 export type River = {
   // top vertices down the middle of the river, from the source to the rim
@@ -40,7 +44,7 @@ export type River = {
 }
 
 // seed is the island's. the top comes back as it was with no river, and
-// rebuilt round the channel with one
+// rebuilt round the channels with any
 export function addRivers(
   seed: number,
   params: IslandParams,
@@ -49,59 +53,147 @@ export function addRivers(
   heightAt: HeightField,
   underside: Underside,
 ): { top: TopSurface; rivers: River[] } {
-  if (params.riverCount === 0) return { top, rivers: [] }
+  if (params.maxRivers === 0) return { top, rivers: [] }
   const rng = createRng(streamSeed(seed, RNG_STREAMS.river))
   const { points, heights, triangles } = top
-  const source = pickRiverSource(points, heights, footprint, rng)
-  if (source === undefined) return { top, rivers: [] }
-  const path = traceDownhill(
-    source,
-    points,
-    heights,
-    triangles,
-    footprint.length,
-  )
+  const first = pickRiverSource(points, heights, footprint, rng)
+  if (first === undefined) return { top, rivers: [] }
+  // drawn after the first source, so an island that gets one river gets the
+  // one it would have had before there could be more
+  const count = rng.int(0, params.maxRivers)
   const halfWidth = (params.riverWidth * params.footprintRadius) / 2
+  const reach = channelReach(halfWidth)
   const spacing = params.footprintRadius * params.topPointSpacing
-  const channel = addChannelPoints(points, path, footprint, halfWidth, spacing)
-  const { centerline } = channel
-  const centerlineEdges = centerline
-    .slice(1)
-    .map((vertex, index): [number, number] => [centerline[index], vertex])
-  const carved = carveChannel(
-    pointHeights(channel.points, footprint, heightAt),
-    channel,
+  const ends = riverEnds(points, footprint, underside, halfWidth, spacing)
+  const paths: number[][] = []
+  for (let river = 0; river < count; river++) {
+    const source =
+      river === 0 ? first : pickRiverSource(points, heights, footprint, rng)!
+    const path = traceDownhill(source, points, heights, triangles, ends)
+    if (path === undefined) continue
+    // one whose banks would run into an earlier one's is left out
+    const middle = path.map((vertex) => points[vertex])
+    const crowded = paths.some(
+      (other) =>
+        polylineGap(
+          middle,
+          other.map((vertex) => points[vertex]),
+        ) <
+        2 * reach,
+    )
+    if (!crowded) paths.push(path)
+  }
+  if (paths.length === 0) return { top, rivers: [] }
+
+  const { points: channelPoints, channels } = addChannelPoints(
+    points,
+    paths,
+    footprint,
     halfWidth,
+    spacing,
+  )
+  const uncut = pointHeights(channelPoints, footprint, heightAt)
+  const notch = outletDepth(
+    footprint,
+    underside,
+    MIN_OUTLINE_DISTANCE * spacing,
     params.riverDepth,
-    outletDepth(
-      footprint,
-      underside,
-      MIN_OUTLINE_DISTANCE * spacing,
+  )
+  const carves = channels.map((channel) =>
+    carveChannel(
+      uncut,
+      channelPoints,
+      channel,
+      halfWidth,
       params.riverDepth,
+      notch,
     ),
+  )
+  const centerlineEdges = channels.flatMap(({ centerline }) =>
+    centerline
+      .slice(1)
+      .map((vertex, index): [number, number] => [centerline[index], vertex]),
   )
   return {
     top: {
-      points: channel.points,
-      heights: carved.heights,
+      points: channelPoints,
+      heights: uncut.map((_, vertex) =>
+        Math.min(...carves.map(({ heights }) => heights[vertex])),
+      ),
       triangles: flipFlatTriangles(
-        channel.points,
-        topTriangles(channel.points, footprint, centerlineEdges),
+        channelPoints,
+        topTriangles(channelPoints, footprint, centerlineEdges),
       ),
     },
-    rivers: [
-      {
-        path: centerline,
-        bed: [
-          ...channel.crossSections.flat(),
-          centerline[centerline.length - 1],
-        ],
-        banks: carved.banks,
-        width: 2 * halfWidth,
-        reach: channelReach(halfWidth),
-      },
-    ],
+    rivers: channels.map(({ centerline, crossSections }, river) => ({
+      path: centerline,
+      bed: [...crossSections.flat(), centerline[centerline.length - 1]],
+      banks: carves[river].banks,
+      width: 2 * halfWidth,
+      reach,
+    })),
   }
+}
+
+export type RiverEnds = {
+  // per top vertex, whether a river can run out over the rim there
+  outlets: boolean[]
+  // per top vertex, whether rivers have to keep off it
+  blocked: boolean[]
+}
+
+// the back of an inlet narrower than the river is no outlet. the cliff
+// either side sticks out past it, at the rim or further down where the rings
+// bulge, and falls off it would have to hang well clear of the cliff to get
+// past. the points right next to one are kept clear too, or rivers ran along
+// just inside the rim to get past it, and their last stretch could cut
+// across the outline
+function riverEnds(
+  points: Point2[],
+  footprint: Point2[],
+  underside: Underside,
+  halfWidth: number,
+  spacing: number,
+): RiverEnds {
+  const cliff = [...footprint, ...underside.rings.flat()]
+  const count = footprint.length
+  const inInlet = footprint.map((point, index) => {
+    const before = footprint[(index + count - 1) % count]
+    const after = footprint[(index + 1) % count]
+    const length = distance(before, after)
+    const acrossX = (after.x - before.x) / length
+    const acrossY = (after.y - before.y) / length
+    return cliff.some((other) => {
+      const offsetX = other.x - point.x
+      const offsetY = other.y - point.y
+      const sideways = offsetX * acrossX + offsetY * acrossY
+      const ahead = offsetX * acrossY - offsetY * acrossX
+      return Math.abs(sideways) <= halfWidth && ahead > MAX_INLET_DEPTH
+    })
+  })
+  // all of them in inlets leaves nowhere else to go
+  const inlets = inInlet.every(Boolean)
+    ? []
+    : footprint.filter((_, index) => inInlet[index])
+  const blocked = points.map((point) =>
+    inlets.some((inlet) => distance(point, inlet) < spacing),
+  )
+  return {
+    outlets: points.map((_, vertex) => vertex < count && !blocked[vertex]),
+    blocked,
+  }
+}
+
+// the closest any point on one polyline comes to the other
+function polylineGap(first: Point2[], second: Point2[]) {
+  let gap = Infinity
+  for (const point of first) {
+    gap = Math.min(gap, nearestOnPolyline(point, second).distance)
+  }
+  for (const point of second) {
+    gap = Math.min(gap, nearestOnPolyline(point, first).distance)
+  }
+  return gap
 }
 
 // the side wall slopes from the rim down to the first ring, and nothing on
@@ -150,23 +242,20 @@ export function pickRiverSource(
 
 // steepest descent over the heights with every hollow filled to where it
 // spills over. on a filled hollow's flat top it follows the flood back out to
-// the spill point
+// the spill point. undefined if the source can't reach an outlet at all
 export function traceDownhill(
   source: number,
   points: Point2[],
   heights: number[],
   triangles: Triangle[],
-  rimVertexCount: number,
+  ends: RiverEnds,
 ) {
   const neighbors = vertexNeighbors(points.length, triangles)
-  const { spillHeights, outflows } = floodFromRim(
-    heights,
-    neighbors,
-    rimVertexCount,
-  )
+  const { spillHeights, outflows } = floodFromRim(heights, neighbors, ends)
+  if (spillHeights[source] === Infinity) return undefined
   const path = [source]
   let current = source
-  while (current >= rimVertexCount) {
+  while (!ends.outlets[current]) {
     let next = outflows[current]
     let steepest = 0
     for (const neighbor of neighbors[current]) {
@@ -182,25 +271,28 @@ export function traceDownhill(
   return path
 }
 
-// priority flood. each vertex gets the lowest level it can drain to the rim
-// at, and the neighbor it drains through. every step along the outflows goes
-// to a vertex reached earlier, so they all lead to the rim
+// priority flood. each vertex gets the lowest level it can drain to an
+// outlet at, and the neighbor it drains through. every step along the
+// outflows goes to a vertex reached earlier, so they all lead to an outlet.
+// blocked vertices never get reached, so nothing drains through them
 function floodFromRim(
   heights: number[],
   neighbors: Set<number>[],
-  rimVertexCount: number,
+  { outlets, blocked }: RiverEnds,
 ) {
   const spillHeights = heights.map(() => Infinity)
   const outflows = heights.map(() => -1)
   const queue = createMinQueue()
-  for (let vertex = 0; vertex < rimVertexCount; vertex++) {
+  outlets.forEach((outlet, vertex) => {
+    if (!outlet) return
     spillHeights[vertex] = heights[vertex]
     queue.push(vertex, heights[vertex])
-  }
+  })
   while (!queue.isEmpty()) {
     const vertex = queue.pop()
     for (const neighbor of neighbors[vertex]) {
       if (spillHeights[neighbor] !== Infinity) continue
+      if (blocked[neighbor]) continue
       spillHeights[neighbor] = Math.max(heights[neighbor], spillHeights[vertex])
       outflows[neighbor] = vertex
       queue.push(neighbor, spillHeights[neighbor])

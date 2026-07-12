@@ -187,10 +187,10 @@ describe('island colors', () => {
   })
 
   it('has riverbed faces only where there is a river', () => {
-    function riverbedFaces(riverCount: number) {
+    function riverbedFaces(maxRivers: number) {
       const { faceColors, terrain } = generateIsland(42, {
         ...DEFAULT_PARAMS,
-        riverCount,
+        maxRivers,
       })
       let count = 0
       for (let face = 0; face < terrain.topTriangleCount; face++) {
@@ -206,7 +206,7 @@ describe('island colors', () => {
       }
       return count
     }
-    expect(riverbedFaces(1)).toBeGreaterThan(0)
+    expect(riverbedFaces(2)).toBeGreaterThan(0)
     expect(riverbedFaces(0)).toBe(0)
   })
 })

@@ -12,7 +12,7 @@ const ROUND = {
   footprintElongation: 1,
   footprintLobeChance: 0,
   heightNoiseAmplitude: 0,
-  riverCount: 0,
+  maxRivers: 0,
 }
 
 function topDistances(positions: Float32Array, topVertexCount: number) {
@@ -60,7 +60,7 @@ describe('terrain metadata', () => {
       const flat = generateIsland(seed, {
         ...DEFAULT_PARAMS,
         plateauHeight: 0,
-        riverCount: 0,
+        maxRivers: 0,
       })
       for (const slope of flat.terrain.slopes) expect(slope).toBe(0)
 

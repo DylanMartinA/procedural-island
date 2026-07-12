@@ -38,7 +38,8 @@ export type IslandParams = {
   // how much of the gap to the nearer neighboring ring a point can move
   undersideNoiseShare: number
 
-  riverCount: number
+  // the most rivers an island can have. how many it gets is seeded
+  maxRivers: number
   // as a share of the footprint radius
   riverWidth: number
   // how far the bed is cut under the lowest ground beside it
@@ -91,7 +92,7 @@ export const DEFAULT_PARAMS: IslandParams = {
   undersideNoiseFrequency: 0.5,
   undersideNoiseShare: 0.4,
 
-  riverCount: 1,
+  maxRivers: 2,
   riverWidth: 0.16,
   riverDepth: 0.3,
 }
@@ -145,7 +146,7 @@ export const PARAM_RANGES: Record<keyof IslandParams, ParamRange> = {
   // has to stay under half or neighboring rings can cross
   undersideNoiseShare: { min: 0, max: 0.45 },
 
-  riverCount: { min: 0, max: 1, integer: true },
+  maxRivers: { min: 0, max: 2, integer: true },
   riverWidth: { min: 0.04, max: 0.3 },
   riverDepth: { min: 0, max: 2 },
 }

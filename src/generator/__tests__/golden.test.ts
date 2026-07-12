@@ -33,7 +33,7 @@ const BASE: IslandParams = {
   undersideDepthRatio: 1.32,
   undersideNoiseFrequency: 0.5,
   undersideNoiseShare: 0.4,
-  riverCount: 0,
+  maxRivers: 0,
   riverWidth: 0.16,
   riverDepth: 0.3,
 }
@@ -79,11 +79,11 @@ const GOLDEN_HASHES: Record<string, string[]> = {
 }
 
 const RIVER_HASHES: Record<string, string[]> = {
-  base: ['74ef0084', 'ba790a07', 'bad2a0d5', '12d6d4ea', '554237d1'],
-  small: ['64a7a00e', 'a4779a4f', 'beffa8c9', '67a3ab90', 'c873666f'],
-  large: ['c6497e8c', '43bf9bd7', 'c0ef679c', '8fb9f58a', '119bf3a2'],
-  terraced: ['c7db3598', '928fdc3e', '4e964550', '00d176e9', 'c1d01599'],
-  dense: ['99259f67', 'd9aa2411', 'a3de00bf', '416130ae', '0fd0bd48'],
+  base: ['a2dcfb6f', 'ba790a07', '3781e6bc', '0c3e1619', '554237d1'],
+  small: ['989ca355', 'a4779a4f', 'beffa8c9', '3bc7a021', 'c873666f'],
+  large: ['5b6bdfe9', '43bf9bd7', 'c0ef679c', 'a4d75dbf', '119bf3a2'],
+  terraced: ['61119f4c', '928fdc3e', 'd7147a09', 'd595acfb', 'c1d01599'],
+  dense: ['77735ad6', 'd9aa2411', 'a3de00bf', 'd21afa32', '0fd0bd48'],
 }
 
 describe('golden hashes', () => {
@@ -99,7 +99,9 @@ describe('golden hashes', () => {
 
     it(`still match for the ${name} params from a version 2 record`, () => {
       const riverless = Object.fromEntries(
-        Object.entries(params).filter(([key]) => !key.startsWith('river')),
+        Object.entries(params).filter(
+          ([key]) => !['maxRivers', 'riverWidth', 'riverDepth'].includes(key),
+        ),
       )
       const hashes = SEEDS.map((seed) => {
         const json = JSON.stringify({
@@ -113,8 +115,8 @@ describe('golden hashes', () => {
       expect(hashes).toEqual(GOLDEN_HASHES[name])
     })
 
-    it(`match for the ${name} params with a river`, () => {
-      const withRiver = { ...params, riverCount: 1 }
+    it(`match for the ${name} params with rivers`, () => {
+      const withRiver = { ...params, maxRivers: 2 }
       const hashes = SEEDS.map((seed) =>
         hashMesh(generateIsland(seed, withRiver)),
       )

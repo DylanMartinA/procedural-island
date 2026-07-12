@@ -140,12 +140,12 @@ describe('generated islands', () => {
     }
   })
 
-  it('pass validation with a river on random params across 50 seeds', () => {
+  it('pass validation with rivers on random params across 50 seeds', () => {
     const pick = createRng(2026)
     for (let seed = 0; seed < 50; seed++) {
-      const params = { ...randomParams(pick), riverCount: 1 }
+      const params = { ...randomParams(pick), maxRivers: 2 }
       const island = generateIsland(seed, params)
-      expect(island.rivers.length, `seed ${seed}`).toBeLessThanOrEqual(1)
+      expect(island.rivers.length, `seed ${seed}`).toBeLessThanOrEqual(2)
       const problems = validateMesh(island)
       expect(problems, `seed ${seed} ${JSON.stringify(params)}`).toEqual([])
     }

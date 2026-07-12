@@ -20,7 +20,7 @@ const PARAM_KEYS = Object.keys(PARAM_RANGES) as (keyof IslandParams)[]
 // them off
 const RIVERLESS_VERSION = 2
 const RIVERS_OFF: Partial<IslandParams> = {
-  riverCount: 0,
+  maxRivers: 0,
   riverWidth: DEFAULT_PARAMS.riverWidth,
   riverDepth: DEFAULT_PARAMS.riverDepth,
 }

@@ -118,19 +118,31 @@ describe('waterfalls', () => {
       const falls = SEEDS.map((seed) => {
         const island = generateIsland(seed, params)
         return { seed, island, waterfalls: buildWaterfalls(island, seed, 1)! }
+      }).filter(({ island }) => island.rivers.length > 0)
+
+      it('come with some of the islands', () => {
+        expect(falls.length).toBeGreaterThan(SEEDS.length / 2)
       })
 
       it('start at the river outlet, at the water level there', () => {
         for (const { seed, island, waterfalls } of falls) {
-          const river = island.rivers[0]
-          const outlet = vertexOf(island.positions, river.path.at(-1)!)
-          const levels = riverLevels(island, river, 1)
-          const left = vertexOf(waterfalls.positions, 0)
-          const right = vertexOf(waterfalls.positions, 1)
-          const middle = [0, 1, 2].map((axis) => (left[axis] + right[axis]) / 2)
-          expect(middle[1], `seed ${seed}`).toBeCloseTo(levels.at(-1)!, 5)
-          const away = Math.hypot(middle[0] - outlet[0], middle[2] - outlet[2])
-          expect(away, `seed ${seed}`).toBeLessThan(river.width)
+          // the same number of vertices each, a fall per river in order
+          const perFall = waterfalls.alphas.length / island.rivers.length
+          island.rivers.forEach((river, index) => {
+            const outlet = vertexOf(island.positions, river.path.at(-1)!)
+            const levels = riverLevels(island, river, 1)
+            const left = vertexOf(waterfalls.positions, index * perFall)
+            const right = vertexOf(waterfalls.positions, index * perFall + 1)
+            const middle = [0, 1, 2].map(
+              (axis) => (left[axis] + right[axis]) / 2,
+            )
+            expect(middle[1], `seed ${seed}`).toBeCloseTo(levels.at(-1)!, 5)
+            const away = Math.hypot(
+              middle[0] - outlet[0],
+              middle[2] - outlet[2],
+            )
+            expect(away, `seed ${seed}`).toBeLessThan(river.width)
+          })
         }
       })
 
@@ -142,12 +154,11 @@ describe('waterfalls', () => {
 
       it('face out from the island', () => {
         for (const { seed, island, waterfalls } of falls) {
-          const outlet = vertexOf(
-            island.positions,
-            island.rivers[0].path.at(-1)!,
-          )
+          const perFall = waterfalls.alphas.length / island.rivers.length
           const { normals } = waterfalls
           for (let vertex = 0; vertex < normals.length / 3; vertex++) {
+            const river = island.rivers[Math.floor(vertex / perFall)]
+            const outlet = vertexOf(island.positions, river.path.at(-1)!)
             const outward =
               normals[vertex * 3] * outlet[0] +
               normals[vertex * 3 + 2] * outlet[2]
@@ -157,13 +168,17 @@ describe('waterfalls', () => {
       })
 
       it('fade out within their distance under the rim', () => {
-        for (const { seed, waterfalls } of falls) {
+        for (const { seed, island, waterfalls } of falls) {
           const { positions, alphas, mist } = waterfalls
-          expect(alphas[0], `seed ${seed}`).toBe(1)
-          expect(alphas.at(-1), `seed ${seed}`).toBe(0)
-          // a pair per row, top to bottom
-          for (let vertex = 2; vertex < alphas.length; vertex++) {
-            expect(alphas[vertex]).toBeLessThanOrEqual(alphas[vertex - 2])
+          const perFall = alphas.length / island.rivers.length
+          for (let first = 0; first < alphas.length; first += perFall) {
+            const fall = alphas.subarray(first, first + perFall)
+            expect(fall[0], `seed ${seed}`).toBe(1)
+            expect(fall.at(-1), `seed ${seed}`).toBe(0)
+            // a pair per row, top to bottom
+            for (let vertex = 2; vertex < fall.length; vertex++) {
+              expect(fall[vertex]).toBeLessThanOrEqual(fall[vertex - 2])
+            }
           }
           for (const points of [positions, mist]) {
             for (let index = 1; index < points.length; index += 3) {
@@ -181,7 +196,7 @@ describe('waterfalls', () => {
   it('are left out with no river or no flow', () => {
     for (const seed of SEEDS) {
       expect(buildWaterfalls(generateIsland(seed), seed, 0)).toBeUndefined()
-      const dry = generateIsland(seed, { ...DEFAULT_PARAMS, riverCount: 0 })
+      const dry = generateIsland(seed, { ...DEFAULT_PARAMS, maxRivers: 0 })
       expect(buildWaterfalls(dry, seed, 1)).toBeUndefined()
     }
   })

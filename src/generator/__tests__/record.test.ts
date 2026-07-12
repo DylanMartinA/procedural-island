@@ -41,10 +41,12 @@ function paramsJson(fields: Record<string, unknown>) {
   return recordJson({ params: { ...DEFAULT_PARAMS, ...fields } })
 }
 
+const RIVER_KEYS = ['maxRivers', 'riverWidth', 'riverDepth']
+
 // the default params as version 2 knew them, from before rivers
 function riverlessJson(fields: Record<string, unknown> = {}) {
   const params = Object.fromEntries(
-    Object.entries(DEFAULT_PARAMS).filter(([key]) => !key.startsWith('river')),
+    Object.entries(DEFAULT_PARAMS).filter(([key]) => !RIVER_KEYS.includes(key)),
   )
   return recordJson({ generatorVersion: 2, params: { ...params, ...fields } })
 }
@@ -95,12 +97,12 @@ describe('saving and loading island records', () => {
     expect(loadIslandRecord(riverlessJson())).toEqual({
       seed: 42,
       generatorVersion: GENERATOR_VERSION,
-      params: { ...DEFAULT_PARAMS, riverCount: 0 },
+      params: { ...DEFAULT_PARAMS, maxRivers: 0 },
     })
   })
 
   it('reads version 2 params as version 2 had them', () => {
-    for (const key of ['riverCount', 'riverWidth', 'riverDepth']) {
+    for (const key of RIVER_KEYS) {
       expect(() => loadIslandRecord(riverlessJson({ [key]: 1 }))).toThrow(
         `island record has an unknown param ${key}`,
       )

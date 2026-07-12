@@ -105,17 +105,26 @@ function undersideOver(island: IslandMesh, vertex: number) {
   return highest - heightAt(island, vertex)
 }
 
+// every river on each island, with the island it's on
+function riversOn(seeds: number[], params: IslandParams) {
+  return seeds.flatMap((seed) => {
+    const island = generateIsland(seed, params)
+    return island.rivers.map((river) => ({ seed, island, river }))
+  })
+}
+
 describe('river channels', () => {
   for (const [name, params] of Object.entries(PARAM_SETS)) {
     describe(`with the ${name} params`, () => {
-      const islands = SEEDS.map((seed) => ({
-        seed,
-        island: generateIsland(seed, params),
-      }))
+      const rivers = riversOn(SEEDS, params)
+
+      it('turn up on some of the islands', () => {
+        expect(rivers.length).toBeGreaterThan(SEEDS.length / 2)
+      })
 
       it('have a bed that keeps dropping all the way out over the rim', () => {
-        for (const { seed, island } of islands) {
-          const { path } = island.rivers[0]
+        for (const { seed, island, river } of rivers) {
+          const { path } = river
           for (let step = 1; step < path.length; step++) {
             expect(
               heightAt(island, path[step]),
@@ -127,10 +136,8 @@ describe('river channels', () => {
 
       it('never come back within a width of themselves', () => {
         const width = params.riverWidth * params.footprintRadius
-        for (const { seed, island } of islands) {
-          const middle = island.rivers[0].path.map((vertex) =>
-            pointAt(island, vertex),
-          )
+        for (const { seed, island, river } of rivers) {
+          const middle = river.path.map((vertex) => pointAt(island, vertex))
           middle.forEach((point, index) => {
             for (const later of middle.slice(index + 3)) {
               expect(
@@ -144,8 +151,8 @@ describe('river channels', () => {
 
       it('have nothing near them lower than the bed', () => {
         const width = params.riverWidth * params.footprintRadius
-        for (const { seed, island } of islands) {
-          const { path } = island.rivers[0]
+        for (const { seed, island, river } of rivers) {
+          const { path } = river
           const middle = path.map((vertex) => pointAt(island, vertex))
           const onPath = new Set(path)
           for (
@@ -171,11 +178,11 @@ describe('river channels', () => {
       })
 
       it('are cut down into the ground', () => {
-        for (const { seed, island } of islands) {
+        for (const { seed, island, river } of rivers) {
           const uncut = createSurfaceLookup(
-            generateIsland(seed, { ...params, riverCount: 0 }),
+            generateIsland(seed, { ...params, maxRivers: 0 }),
           )
-          for (const vertex of island.rivers[0].path) {
+          for (const vertex of river.path) {
             const ground = uncut.heightAt(pointAt(island, vertex))
             expect(
               heightAt(island, vertex),
@@ -194,10 +201,11 @@ describe('river channels', () => {
     it(`notch the rim above the underside's first ring with the ${name} params`, () => {
       for (const seed of SEEDS) {
         const island = generateIsland(seed, params)
-        const { path } = island.rivers[0]
         const { topVertexCount, rimVertexCount } = island.terrain
         const firstRing = -heightAt(island, topVertexCount)
-        expect(heightAt(island, path[path.length - 1])).toBeLessThan(0)
+        for (const { path } of island.rivers) {
+          expect(heightAt(island, path[path.length - 1])).toBeLessThan(0)
+        }
         for (let vertex = 0; vertex < rimVertexCount; vertex++) {
           expect(
             heightAt(island, vertex),
@@ -225,12 +233,10 @@ describe('river channels', () => {
     for (const riverWidth of [0.08, 0.24]) {
       const params = { ...DEFAULT_PARAMS, riverWidth }
       const halfWidth = (riverWidth * params.footprintRadius) / 2
-      for (const seed of SEEDS.slice(0, 10)) {
-        const island = generateIsland(seed, params)
-        const { path, bed } = island.rivers[0]
-        const middle = path.map((vertex) => pointAt(island, vertex))
+      for (const { seed, island, river } of riversOn(SEEDS, params)) {
+        const middle = river.path.map((vertex) => pointAt(island, vertex))
         let widest = 0
-        for (const vertex of bed) {
+        for (const vertex of river.bed) {
           const near = stretchesNear(pointAt(island, vertex), middle, Infinity)
           widest = Math.max(widest, near[0].distance)
         }
@@ -243,16 +249,18 @@ describe('river channels', () => {
     for (const seed of SEEDS.slice(0, 10)) {
       const [shallow, deep] = [0.2, 0.6].map((riverDepth) => {
         const island = generateIsland(seed, { ...DEFAULT_PARAMS, riverDepth })
-        return heightAt(island, island.rivers[0].path[0])
+        return island.rivers.map(({ path }) => heightAt(island, path[0]))
       })
-      expect(shallow - deep, `seed ${seed}`).toBeCloseTo(0.4, 5)
+      shallow.forEach((source, river) => {
+        expect(source - deep[river], `seed ${seed}`).toBeCloseTo(0.4, 5)
+      })
     }
   })
 
   it('leave the outline and the underside where they were', () => {
     for (const seed of SEEDS.slice(0, 10)) {
       const withRiver = generateIsland(seed)
-      const without = generateIsland(seed, { ...DEFAULT_PARAMS, riverCount: 0 })
+      const without = generateIsland(seed, { ...DEFAULT_PARAMS, maxRivers: 0 })
       const { topVertexCount, rimVertexCount } = withRiver.terrain
       for (let vertex = 0; vertex < rimVertexCount; vertex++) {
         expect(pointAt(withRiver, vertex)).toEqual(pointAt(without, vertex))

@@ -10,8 +10,7 @@ const BANK_WIDTH = 2
 
 const MIN_BED_SLOPE = 0.02
 
-export type ChannelPoints = {
-  points: Point2[]
+export type Channel = {
   // top vertices down the middle of the channel, ending on the path's last
   // vertex on the rim
   centerline: number[]
@@ -19,66 +18,83 @@ export type ChannelPoints = {
   crossSections: number[][]
 }
 
-// stations every half width along the path, rounded off, with a bank point
+export type ChannelPoints = { points: Point2[]; channels: Channel[] }
+
+// stations every half width along each path, rounded off, with a bank point
 // either side of each. the top's own points in the way are dropped, so none
-// end up right next to the new ones
+// end up right next to the new ones. each channel's points go in after the
+// last one's
 export function addChannelPoints(
   points: Point2[],
-  path: number[],
+  paths: number[][],
   footprint: Point2[],
   halfWidth: number,
   spacing: number,
 ): ChannelPoints {
-  const outlet = path[path.length - 1]
-  const smoothed = smoothPath(path.map((vertex) => points[vertex]))
-  const clear = resample(smoothed, halfWidth).filter((station) =>
-    isClearInside(footprint, station, spacing),
-  )
-  const middle = cutHairpins([...clear, points[outlet]], 2 * halfWidth)
-  const stations = middle.slice(0, -1)
+  const middles = paths.map((path) => {
+    const smoothed = smoothPath(path.map((vertex) => points[vertex]))
+    const clear = resample(smoothed, halfWidth).filter((station) =>
+      isClearInside(footprint, station, spacing),
+    )
+    const outlet = points[path[path.length - 1]]
+    return cutHairpins([...clear, outlet], 2 * halfWidth)
+  })
   const interior = points
     .slice(footprint.length)
-    .filter(
-      (point) =>
-        nearestOnPolyline(point, middle).distance >= halfWidth + spacing / 2,
+    .filter((point) =>
+      middles.every(
+        (middle) =>
+          nearestOnPolyline(point, middle).distance >= halfWidth + spacing / 2,
+      ),
     )
-  const firstStation = footprint.length + interior.length
-  const firstBank = firstStation + stations.length
-  const banks: Point2[] = []
-  const crossSections = stations.map((station, index) => {
-    const section = [firstStation + index]
-    const before = middle[Math.max(index - 1, 0)]
-    const after = middle[index + 1]
-    const alongX = after.x - before.x
-    const alongY = after.y - before.y
-    const length = Math.sqrt(alongX * alongX + alongY * alongY)
-    for (const side of [-1, 1]) {
-      const bank = {
-        x: station.x - (side * alongY * halfWidth) / length,
-        y: station.y + (side * alongX * halfWidth) / length,
+  const added: Point2[] = []
+  const channels = middles.map((middle, river) => {
+    const stations = middle.slice(0, -1)
+    const firstStation = footprint.length + interior.length + added.length
+    const firstBank = firstStation + stations.length
+    const banks: Point2[] = []
+    const crossSections = stations.map((station, index) => {
+      const section = [firstStation + index]
+      const before = middle[Math.max(index - 1, 0)]
+      const after = middle[index + 1]
+      const alongX = after.x - before.x
+      const alongY = after.y - before.y
+      const length = Math.sqrt(alongX * alongX + alongY * alongY)
+      for (const side of [-1, 1]) {
+        const bank = {
+          x: station.x - (side * alongY * halfWidth) / length,
+          y: station.y + (side * alongX * halfWidth) / length,
+        }
+        if (!isClearInside(footprint, bank, spacing)) continue
+        if (
+          nearestOnPolyline(bank, middle).distance <
+          BANK_MIN_INSET * halfWidth
+        ) {
+          continue
+        }
+        if (
+          banks.some(
+            (other) => distance(other, bank) < BANK_MIN_GAP * halfWidth,
+          )
+        ) {
+          continue
+        }
+        section.push(firstBank + banks.length)
+        banks.push(bank)
       }
-      if (!isClearInside(footprint, bank, spacing)) continue
-      if (
-        nearestOnPolyline(bank, middle).distance <
-        BANK_MIN_INSET * halfWidth
-      ) {
-        continue
-      }
-      if (
-        banks.some((other) => distance(other, bank) < BANK_MIN_GAP * halfWidth)
-      ) {
-        continue
-      }
-      section.push(firstBank + banks.length)
-      banks.push(bank)
+      return section
+    })
+    added.push(...stations, ...banks)
+    const path = paths[river]
+    return {
+      centerline: [
+        ...stations.map((_, index) => firstStation + index),
+        path[path.length - 1],
+      ],
+      crossSections,
     }
-    return section
   })
-  return {
-    points: [...footprint, ...interior, ...stations, ...banks],
-    centerline: [...stations.map((_, index) => firstStation + index), outlet],
-    crossSections,
-  }
+  return { points: [...footprint, ...interior, ...added], channels }
 }
 
 // where the river doubles back to within a width of itself, the two
@@ -110,12 +126,12 @@ export function channelReach(halfWidth: number) {
 // per centerline vertex, the lowest ground the channel was cut into there
 export function carveChannel(
   heights: number[],
-  channel: ChannelPoints,
+  points: Point2[],
+  { centerline, crossSections }: Channel,
   halfWidth: number,
   depth: number,
   outletDepth: number,
 ) {
-  const { points, centerline, crossSections } = channel
   const middle = centerline.map((vertex) => points[vertex])
   const bankReach = channelReach(halfWidth)
   const nearest = points.map((point) => nearestOnPolyline(point, middle))
@@ -129,7 +145,7 @@ export function carveChannel(
     if (distance >= bankReach) return
     lowest[segment] = Math.min(lowest[segment], heights[vertex])
   })
-  const levels = bedLevels(lowest, channel, depth, -outletDepth)
+  const levels = bedLevels(lowest, points, centerline, depth, -outletDepth)
   const carved = [...heights]
   crossSections.forEach((section, index) => {
     for (const vertex of section) {
@@ -155,11 +171,11 @@ export function carveChannel(
 // rim
 function bedLevels(
   lowest: number[],
-  channel: ChannelPoints,
+  points: Point2[],
+  centerline: number[],
   depth: number,
   outletLevel: number,
 ) {
-  const { points, centerline } = channel
   const remaining = centerline.map(() => 0)
   for (let index = centerline.length - 2; index >= 0; index--) {
     remaining[index] =

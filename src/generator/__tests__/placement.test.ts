@@ -27,7 +27,7 @@ describe('placement normals', () => {
   })
 
   it('point straight up on a flat top', () => {
-    const params = { ...DEFAULT_PARAMS, plateauHeight: 0, riverCount: 0 }
+    const params = { ...DEFAULT_PARAMS, plateauHeight: 0, maxRivers: 0 }
     for (const { normal } of place(42, params)) {
       // the sideways parts can come out as -0
       expect(Math.abs(normal.x) + Math.abs(normal.z)).toBe(0)
@@ -60,29 +60,33 @@ describe('placement zones', () => {
 
 describe('river placements', () => {
   it('are the ones in a river or on its banks', () => {
+    let inRiver = 0
     for (const seed of SEEDS) {
       const island = generateIsland(seed)
-      const { path, reach } = island.rivers[0]
       const { positions } = island
-      const middle = path.map((vertex) => ({
-        x: positions[vertex * 3],
-        y: positions[vertex * 3 + 2],
+      const rivers = island.rivers.map(({ path, reach }) => ({
+        middle: path.map((vertex) => ({
+          x: positions[vertex * 3],
+          y: positions[vertex * 3 + 2],
+        })),
+        reach,
       }))
-      const placements = placeOnIsland(island, seed)
-      let inRiver = 0
-      for (const { position, zone } of placements) {
+      for (const { position, zone } of placeOnIsland(island, seed)) {
         const point = { x: position.x, y: position.z }
-        const near = nearestOnPolyline(point, middle).distance < reach
+        const near = rivers.some(
+          ({ middle, reach }) =>
+            nearestOnPolyline(point, middle).distance < reach,
+        )
         expect(zone === 'river', `seed ${seed}`).toBe(near)
         if (near) inRiver++
       }
-      expect(inRiver, `seed ${seed}`).toBeGreaterThan(0)
     }
+    expect(inRiver).toBeGreaterThan(0)
   })
 
   it('are left out with rivers off', () => {
     for (const seed of SEEDS) {
-      const params = { ...DEFAULT_PARAMS, riverCount: 0 }
+      const params = { ...DEFAULT_PARAMS, maxRivers: 0 }
       const zones = place(seed, params).map(({ zone }) => zone)
       expect(zones).not.toContain('river')
     }

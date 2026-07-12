@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { generateIsland, type IslandMesh } from '../island'
 import { DEFAULT_PARAMS, type IslandParams } from '../params'
 import { createSurfaceLookup } from '../placement'
-import { SOURCE_MIN_HEIGHT, SOURCE_MIN_INSET, type River } from '../river'
+import {
+  MAX_INLET_DEPTH,
+  SOURCE_MIN_HEIGHT,
+  SOURCE_MIN_INSET,
+  type River,
+} from '../river'
 
 const SEEDS = Array.from({ length: 50 }, (_, seed) => seed)
 // the metadata is float32
@@ -37,7 +42,7 @@ function riversOf(params: IslandParams) {
   const found: Found[] = []
   for (const seed of SEEDS) {
     const island = generateIsland(seed, params)
-    const uncut = generateIsland(seed, { ...params, riverCount: 0 })
+    const uncut = generateIsland(seed, { ...params, maxRivers: 0 })
     for (const river of island.rivers) {
       found.push({ seed, island, river, uncut })
     }
@@ -77,8 +82,43 @@ describe('river paths', () => {
     describe(`with the ${name} params`, () => {
       const rivers = riversOf(params)
 
-      it('come with every island', () => {
-        expect(rivers).toHaveLength(SEEDS.length)
+      it('turn up on some of the islands', () => {
+        expect(rivers.length).toBeGreaterThan(SEEDS.length / 2)
+      })
+
+      it('keep their outlets out of inlets narrower than they are', () => {
+        for (const { seed, island, river } of rivers) {
+          const { positions, terrain } = island
+          const rimCount = terrain.rimVertexCount
+          const ringCount = Math.floor(
+            (positions.length / 3 - terrain.topVertexCount) / rimCount,
+          )
+          const outlet = river.path[river.path.length - 1]
+          const before = pointAt(island, (outlet + rimCount - 1) % rimCount)
+          const after = pointAt(island, (outlet + 1) % rimCount)
+          const length = Math.hypot(after.x - before.x, after.y - before.y)
+          const across = {
+            x: (after.x - before.x) / length,
+            y: (after.y - before.y) / length,
+          }
+          const here = pointAt(island, outlet)
+          const cliff = [
+            ...Array(rimCount).keys(),
+            ...Array.from(
+              { length: ringCount * rimCount },
+              (_, index) => terrain.topVertexCount + index,
+            ),
+          ]
+          for (const vertex of cliff) {
+            const { x, y } = pointAt(island, vertex)
+            const sideways = (x - here.x) * across.x + (y - here.y) * across.y
+            if (Math.abs(sideways) > river.width / 2) continue
+            const ahead = (x - here.x) * across.y - (y - here.y) * across.x
+            expect(ahead, `seed ${seed} vertex ${vertex}`).toBeLessThanOrEqual(
+              MAX_INLET_DEPTH + TOLERANCE,
+            )
+          }
+        }
       })
 
       it('start high up and well in from the rim', () => {
@@ -166,9 +206,42 @@ describe('river paths', () => {
     const params = { ...DEFAULT_PARAMS, plateauHeight: 0 }
     for (const seed of SEEDS.slice(0, 10)) {
       const island = generateIsland(seed, params)
-      const { path } = island.rivers[0]
-      expect(path[path.length - 1]).toBeLessThan(island.terrain.rimVertexCount)
+      for (const { path } of island.rivers) {
+        const end = path[path.length - 1]
+        expect(end).toBeLessThan(island.terrain.rimVertexCount)
+      }
     }
+  })
+
+  it('come as many as the river stream draws, up to the most allowed', () => {
+    for (const maxRivers of [1, 2]) {
+      const counts = new Set<number>()
+      for (const seed of SEEDS) {
+        const params = { ...DEFAULT_PARAMS, maxRivers }
+        const count = generateIsland(seed, params).rivers.length
+        expect(count, `seed ${seed}`).toBeLessThanOrEqual(maxRivers)
+        counts.add(count)
+      }
+      expect(counts.size, `at most ${maxRivers}`).toBe(maxRivers + 1)
+    }
+  })
+
+  it('keep the first river where it was however many are allowed', () => {
+    let compared = 0
+    for (const seed of SEEDS) {
+      const islands = [1, 2].map((maxRivers) =>
+        generateIsland(seed, { ...DEFAULT_PARAMS, maxRivers }),
+      )
+      if (islands.some((island) => island.rivers.length === 0)) continue
+      const [one, two] = islands.map((island) =>
+        island.rivers[0].path.flatMap((vertex) => [
+          ...island.positions.subarray(vertex * 3, vertex * 3 + 3),
+        ]),
+      )
+      expect(two, `seed ${seed}`).toEqual(one)
+      compared++
+    }
+    expect(compared).toBeGreaterThan(0)
   })
 
   it('are the same every time for the same seed', () => {
@@ -177,8 +250,8 @@ describe('river paths', () => {
     }
   })
 
-  it('are left out with a river count of 0', () => {
-    const params = { ...DEFAULT_PARAMS, riverCount: 0 }
+  it('are left out with none allowed', () => {
+    const params = { ...DEFAULT_PARAMS, maxRivers: 0 }
     expect(generateIsland(42, params).rivers).toEqual([])
   })
 })
