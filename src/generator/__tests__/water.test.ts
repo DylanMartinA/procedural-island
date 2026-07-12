@@ -116,6 +116,37 @@ describe('river water', () => {
     })
   }
 
+  it('measures each vertex down its river from the source', () => {
+    for (const seed of SEEDS) {
+      const island = generateIsland(seed)
+      const { positions, distances } = buildWater(island, 1)!
+      expect(distances).toHaveLength(positions.length / 3)
+      const path = island.rivers[0].path.map((vertex) =>
+        pointAt(island.positions, vertex),
+      )
+      let length = 0
+      for (let step = 1; step < path.length; step++) {
+        length += Math.hypot(
+          path[step].x - path[step - 1].x,
+          path[step].y - path[step - 1].y,
+        )
+      }
+      const byPoint = new Map<string, number>()
+      for (let vertex = 0; vertex < distances.length; vertex++) {
+        const { x, y } = pointAt(positions, vertex)
+        byPoint.set(`${x},${y}`, distances[vertex])
+      }
+      const atSource = byPoint.get(`${path[0].x},${path[0].y}`)!
+      const atOutlet = byPoint.get(`${path.at(-1)!.x},${path.at(-1)!.y}`)!
+      expect(atSource, `seed ${seed}`).toBe(0)
+      expect(atOutlet, `seed ${seed}`).toBeCloseTo(length, 4)
+      for (const distance of distances) {
+        expect(distance).toBeGreaterThanOrEqual(0)
+        expect(distance).toBeLessThanOrEqual(length + TOLERANCE)
+      }
+    }
+  })
+
   it('rises with the flow', () => {
     for (const seed of SEEDS) {
       const island = generateIsland(seed)

@@ -1,4 +1,4 @@
-import { nearestOnPolyline } from './channel'
+import { distance, nearestOnPolyline } from './channel'
 import type { Point2 } from './footprint'
 import type { IslandMesh } from './island'
 import type { MeshArrays } from './mesh'
@@ -10,6 +10,11 @@ const WATER_SHARE = 0.5
 // halvings of an edge when finding the shore on it
 const SHORE_STEPS = 24
 
+export type Water = MeshArrays & {
+  // one per vertex, world units down its river from the source
+  distances: Float32Array
+}
+
 // the rivers' surfaces, or undefined with none. each is the island's own top
 // triangles round its river, keeping what's under the water and cut off where
 // the ground rises out of it, so the edge follows the banks. flow runs from 0,
@@ -18,29 +23,30 @@ const SHORE_STEPS = 24
 export function buildWater(
   island: IslandMesh,
   flow: number,
-): MeshArrays | undefined {
+): Water | undefined {
   if (island.rivers.length === 0 || flow <= 0) return undefined
-  const positions: number[] = []
-  const indices: number[] = []
+  const arrays: WaterArrays = { positions: [], indices: [], distances: [] }
   for (const river of island.rivers) {
     const levels = riverLevels(island, river, flow)
-    addRiverWater(island, river, levels, positions, indices)
+    addRiverWater(island, river, levels, arrays)
   }
-  const positionArray = new Float32Array(positions)
-  const indexArray = new Uint32Array(indices)
+  const positions = new Float32Array(arrays.positions)
+  const indices = new Uint32Array(arrays.indices)
   return {
-    positions: positionArray,
-    normals: computeVertexNormals(positionArray, indexArray),
-    indices: indexArray,
+    positions,
+    normals: computeVertexNormals(positions, indices),
+    indices,
+    distances: new Float32Array(arrays.distances),
   }
 }
+
+type WaterArrays = Record<'positions' | 'indices' | 'distances', number[]>
 
 function addRiverWater(
   island: IslandMesh,
   river: River,
   levels: number[],
-  positions: number[],
-  indices: number[],
+  { positions, indices, distances }: WaterArrays,
 ) {
   const { terrain } = island
   const vertexCount = terrain.topVertexCount
@@ -55,6 +61,11 @@ function addRiverWater(
   }
 
   const middle = river.path.map(pointOf)
+  const fromSource = [0]
+  for (let index = 1; index < middle.length; index++) {
+    const step = distance(middle[index - 1], middle[index])
+    fromSource.push(fromSource[index - 1] + step)
+  }
   // the water's level over a point, and how far ground at the given height
   // there sits over it, under it when negative. past the banks the ground can
   // drop under the water's level again, so there it counts as at least as far
@@ -74,6 +85,9 @@ function addRiverWater(
   function addVertex(key: number, x: number, y: number, z: number) {
     const index = positions.length / 3
     positions.push(x, y, z)
+    const { segment, along } = nearestOnPolyline({ x, y: z }, middle)
+    const start = fromSource[segment]
+    distances.push(start + (fromSource[segment + 1] - start) * along)
     made.set(key, index)
     return index
   }
