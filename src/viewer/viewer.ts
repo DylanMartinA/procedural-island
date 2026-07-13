@@ -60,6 +60,7 @@ export function startViewer() {
     compare: false,
     zones: false,
     props: true,
+    water: true,
   }
   const params = { ...DEFAULT_PARAMS }
   const propParams = { treeDensity: 1 }
@@ -89,7 +90,7 @@ export function startViewer() {
   const statsPanel = createStatsPanel()
 
   // fires for the seed, the view toggle and every param alike
-  const panel = createPanel(view, params, propParams)
+  const panel = createPanel(view, params, propParams, waterParams)
   panel.onChange(({ property }) => {
     // already built along with the island, so these only need showing
     if (property === 'zones') {
@@ -98,6 +99,15 @@ export function startViewer() {
     }
     if (property === 'props') {
       propsLayer.group.visible = view.props
+      return
+    }
+    if (property === 'water') {
+      waterLayer.group.visible = view.water
+      return
+    }
+    // the island stays as it is, only its water gets rebuilt
+    if (property === 'flow') {
+      if (!view.compare) rebuildWater()
       return
     }
     // the island and its placements stay as they are. the grid has no props,
@@ -124,10 +134,7 @@ export function startViewer() {
       terrainTime = islandDone - started
       placementTime = performance.now() - islandDone
       replaceIslandGeometry(island, generated)
-      waterLayer.update(
-        buildWater(generated, waterParams.flow),
-        buildWaterfalls(generated, view.seed, waterParams.flow),
-      )
+      rebuildWater()
       zoneOverlay.update(placements)
       rebuildProps()
       return
@@ -137,6 +144,13 @@ export function startViewer() {
     // the grid's size changes with the params and the seeds, so it gets
     // framed again every time
     frameBox(camera, controls.target, grid.bounds)
+  }
+
+  function rebuildWater() {
+    waterLayer.update(
+      buildWater(generated, waterParams.flow),
+      buildWaterfalls(generated, view.seed, waterParams.flow),
+    )
   }
 
   function rebuildProps() {

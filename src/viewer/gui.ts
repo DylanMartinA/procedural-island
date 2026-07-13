@@ -45,6 +45,7 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
   {
     title: 'river',
     fields: [
+      ['maxRivers', 'most rivers'],
       ['riverWidth', 'width'],
       ['riverDepth', 'depth'],
     ],
@@ -52,9 +53,16 @@ const FOLDERS: { title: string; fields: Field[] }[] = [
 ]
 
 export function createPanel(
-  view: { seed: number; compare: boolean; zones: boolean; props: boolean },
+  view: {
+    seed: number
+    compare: boolean
+    zones: boolean
+    props: boolean
+    water: boolean
+  },
   params: IslandParams,
   propParams: { treeDensity: number },
+  waterParams: { flow: number },
 ) {
   const gui = new GUI({ title: 'island' })
 
@@ -86,5 +94,9 @@ export function createPanel(
   const props = gui.addFolder('props')
   props.add(view, 'props').name('show props')
   props.add(propParams, 'treeDensity', 0, 1).name('tree density')
+
+  const water = gui.addFolder('water')
+  water.add(view, 'water').name('show water')
+  water.add(waterParams, 'flow', 0, 1).name('flow')
   return gui
 }
