@@ -39,4 +39,8 @@ export const PALETTE = {
   // a river's flat bed, and the faces rising from it to the ground either side
   riverbed: rgb(112, 104, 90),
   riverBank: rgb(142, 118, 80),
+  // gulls. pale enough to pick out against the island, with darker wings so
+  // the flap shows
+  birdBody: rgb(236, 232, 222),
+  birdWing: rgb(128, 132, 140),
 }
