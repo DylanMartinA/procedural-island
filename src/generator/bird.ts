@@ -4,12 +4,25 @@ import type { Rng } from './random'
 
 type Corner = [x: number, y: number, z: number]
 
+// radians the wings sweep up and down from level, and flaps a second
+const FLAP_ANGLE = 0.6
+const FLAP_RATE = 2.5
+
+export type BirdMesh = PropMesh & {
+  // per vertex, which wing it's on: -1 or 1 for the side, 0 for the body and
+  // tail
+  wings: Float32Array
+  // the line along z each wing turns about, at x = side * hinge.x
+  hinge: { x: number; y: number }
+}
+
 // a small low poly gull: a stretched diamond of a body with its beak along +z,
 // a thin wedge of a wing either side along x and one for a tail. about 0.6 to
 // 0.8 units wingtip to wingtip, centered on the origin with y up. each part is
 // closed on its own
-export function generateBird(rng: Rng): PropMesh {
+export function generateBird(rng: Rng): BirdMesh {
   const builder = createMeshBuilder()
+  const wings: number[] = []
   const length = rng.range(0.32, 0.4)
   const span = rng.range(0.6, 0.8)
   const width = length * 0.25
@@ -38,6 +51,7 @@ export function generateBird(rng: Rng): PropMesh {
     ],
     PALETTE.birdBody,
   )
+  wings.push(0, 0, 0, 0, 0, 0)
   for (const side of [-1, 1]) {
     part(
       builder,
@@ -56,6 +70,7 @@ export function generateBird(rng: Rng): PropMesh {
       ],
       PALETTE.birdWing,
     )
+    wings.push(side, side, side, side)
   }
   part(
     builder,
@@ -73,7 +88,34 @@ export function generateBird(rng: Rng): PropMesh {
     ],
     PALETTE.birdWing,
   )
-  return builder.build()
+  wings.push(0, 0, 0, 0)
+  return {
+    ...builder.build(),
+    wings: new Float32Array(wings),
+    hinge: { x: width / 3, y: height * 0.2 },
+  }
+}
+
+// how far up the wings are, in radians. phase is a share of a flap, so birds
+// given different ones don't flap in step
+export function wingAngle(seconds: number, phase: number) {
+  return FLAP_ANGLE * Math.sin((seconds * FLAP_RATE + phase) * Math.PI * 2)
+}
+
+// the bird's positions with each wing turned up by angle about its hinge,
+// both tips rising together
+export function flapBird(bird: BirdMesh, angle: number) {
+  const positions = new Float32Array(bird.positions)
+  const cos = Math.cos(angle)
+  const sin = Math.sin(angle)
+  bird.wings.forEach((side, vertex) => {
+    if (side === 0) return
+    const outX = positions[vertex * 3] - side * bird.hinge.x
+    const upY = positions[vertex * 3 + 1] - bird.hinge.y
+    positions[vertex * 3] = side * bird.hinge.x + outX * cos - side * upY * sin
+    positions[vertex * 3 + 1] = bird.hinge.y + side * outX * sin + upY * cos
+  })
+  return positions
 }
 
 // corners and the triangles between them, each turned to face away from the
