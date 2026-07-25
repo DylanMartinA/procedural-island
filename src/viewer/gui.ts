@@ -1,6 +1,7 @@
 import GUI from 'lil-gui'
 import { PARAM_RANGES, type IslandParams } from '../generator/params'
 import { MAX_SEED } from '../generator/random'
+import { MAX_BIRDS } from './flock'
 import { randomSeed } from './seed'
 
 type Field = [key: keyof IslandParams, label: string]
@@ -59,10 +60,12 @@ export function createPanel(
     zones: boolean
     props: boolean
     water: boolean
+    birds: boolean
   },
   params: IslandParams,
   propParams: { treeDensity: number },
   waterParams: { flow: number },
+  birdParams: { birdCount: number },
 ) {
   const gui = new GUI({ title: 'island' })
 
@@ -98,5 +101,9 @@ export function createPanel(
   const water = gui.addFolder('water')
   water.add(view, 'water').name('show water')
   water.add(waterParams, 'flow', 0, 1).name('flow')
+
+  const birds = gui.addFolder('birds')
+  birds.add(view, 'birds').name('show birds')
+  birds.add(birdParams, 'birdCount', 0, MAX_BIRDS, 1).name('count')
   return gui
 }

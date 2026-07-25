@@ -18,7 +18,8 @@ import { DEFAULT_PARAMS } from '../generator/params'
 import { placeOnIsland, type Placement } from '../generator/placement'
 import { scatterProps } from '../generator/props'
 import { buildWater } from '../generator/water'
-import { buildWaterfalls } from '../generator/waterfall'
+import { buildWaterfalls, type Waterfalls } from '../generator/waterfall'
+import { createBirdsLayer } from './birds'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
 import { createPanel } from './gui'
@@ -61,14 +62,17 @@ export function startViewer() {
     zones: false,
     props: true,
     water: true,
+    birds: true,
   }
   const params = { ...DEFAULT_PARAMS }
   const propParams = { treeDensity: 1 }
   const waterParams = { flow: 1 }
+  const birdParams = { birdCount: 24 }
   // kept from the last single view regenerate, which fills them in before
   // anything reads them, so the props can be rebuilt on their own
   let generated: IslandMesh
   let placements: Placement[]
+  let waterfalls: Waterfalls | undefined
   let terrainTime: number
   let placementTime: number
   // the island and whatever sits on it, bobbing and turning together. the
@@ -85,12 +89,14 @@ export function startViewer() {
   single.add(zoneOverlay.points)
   const waterLayer = createWaterLayer()
   single.add(waterLayer.group)
+  const birdsLayer = createBirdsLayer()
+  single.add(birdsLayer.group)
   const grid = createCompareGrid()
   scene.add(grid.group)
   const statsPanel = createStatsPanel()
 
   // fires for the seed, the view toggle and every param alike
-  const panel = createPanel(view, params, propParams, waterParams)
+  const panel = createPanel(view, params, propParams, waterParams, birdParams)
   panel.onChange(({ property }) => {
     // already built along with the island, so these only need showing
     if (property === 'zones') {
@@ -105,9 +111,20 @@ export function startViewer() {
       waterLayer.group.visible = view.water
       return
     }
+    if (property === 'birds') {
+      birdsLayer.group.visible = view.birds
+      return
+    }
+    // a new flock round the same island
+    if (property === 'birdCount') {
+      if (!view.compare) resetBirds()
+      return
+    }
     // the island stays as it is, only its water gets rebuilt
     if (property === 'flow') {
-      if (!view.compare) rebuildWater()
+      if (view.compare) return
+      rebuildWater()
+      birdsLayer.avoid(generated, waterfalls)
       return
     }
     // the island and its placements stay as they are. the grid has no props,
@@ -135,6 +152,7 @@ export function startViewer() {
       placementTime = performance.now() - islandDone
       replaceIslandGeometry(island, generated)
       rebuildWater()
+      resetBirds()
       zoneOverlay.update(placements)
       rebuildProps()
       return
@@ -146,11 +164,14 @@ export function startViewer() {
     frameBox(camera, controls.target, grid.bounds)
   }
 
+  // the falls are kept for the birds to fly round
   function rebuildWater() {
-    waterLayer.update(
-      buildWater(generated, waterParams.flow),
-      buildWaterfalls(generated, view.seed, waterParams.flow),
-    )
+    waterfalls = buildWaterfalls(generated, view.seed, waterParams.flow)
+    waterLayer.update(buildWater(generated, waterParams.flow), waterfalls)
+  }
+
+  function resetBirds() {
+    birdsLayer.reset(generated, view.seed, waterfalls, birdParams.birdCount)
   }
 
   function rebuildProps() {
@@ -221,16 +242,20 @@ export function startViewer() {
   resize()
   window.addEventListener('resize', resize)
 
+  let lastSeconds = 0
   renderer.setAnimationLoop((time) => {
     // the island moves rather than the camera, so the orbit controls keep the
     // view to themselves
     const seconds = time / 1000
+    const elapsed = seconds - lastSeconds
+    lastSeconds = seconds
     const bobAngle = (seconds / BOB_PERIOD) * Math.PI * 2
     const bob = BOB_HEIGHT * Math.sin(bobAngle)
     const spin = seconds * SPIN_SPEED
     single.position.y = bob
     single.rotation.y = spin
     waterLayer.animate(seconds)
+    birdsLayer.animate(seconds, elapsed)
     // the grid bobs as one, and each island spins in its own cell
     grid.group.position.y = bob
     for (const gridIsland of grid.islands) gridIsland.rotation.y = spin
