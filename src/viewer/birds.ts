@@ -7,7 +7,14 @@ import {
 } from '../generator/bird'
 import type { IslandMesh } from '../generator/island'
 import { createRng, RNG_STREAMS, streamSeed } from '../generator/random'
-import { createFlock, FLOCK_STEP, stepFlock, type Flock } from './flock'
+import type { Waterfalls } from '../generator/waterfall'
+import {
+  createFlock,
+  FLOCK_STEP,
+  measureObstacles,
+  stepFlock,
+  type Flock,
+} from './flock'
 import { createIslandMaterial, faceColoredGeometry } from './island'
 
 const BIRD_COUNT = 24
@@ -27,18 +34,33 @@ export function createBirdsLayer() {
   let meshes: Mesh[] = []
   let behind = 0
 
-  function reset(island: IslandMesh, seed: number) {
+  function reset(
+    island: IslandMesh,
+    seed: number,
+    waterfalls: Waterfalls | undefined,
+  ) {
     for (const mesh of meshes) mesh.geometry.dispose()
     group.clear()
     const rng = createRng(streamSeed(seed, RNG_STREAMS.birds))
     bird = generateBird(rng)
-    flock = createFlock(rng, BIRD_COUNT, aroundIsland(island))
+    flock = createFlock(
+      rng,
+      BIRD_COUNT,
+      aroundIsland(island),
+      measureObstacles(island, waterfalls, island.rivers.length),
+    )
     meshes = Array.from({ length: BIRD_COUNT }, () => {
       const mesh = new Mesh(faceColoredGeometry(bird), material)
       group.add(mesh)
       return mesh
     })
     behind = 0
+  }
+
+  // the falls change with the flow, the birds carry on round whatever's
+  // there now
+  function avoid(island: IslandMesh, waterfalls: Waterfalls | undefined) {
+    flock.obstacles = measureObstacles(island, waterfalls, island.rivers.length)
   }
 
   const forward = new Vector3()
@@ -74,7 +96,7 @@ export function createBirdsLayer() {
     })
   }
 
-  return { group, reset, animate }
+  return { group, reset, avoid, animate }
 }
 
 // how far out the rim reaches and how high the top gets

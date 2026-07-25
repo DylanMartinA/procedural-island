@@ -110,7 +110,7 @@ export function startViewer() {
     }
     // the island stays as it is, only its water gets rebuilt
     if (property === 'flow') {
-      if (!view.compare) rebuildWater()
+      if (!view.compare) birdsLayer.avoid(generated, rebuildWater())
       return
     }
     // the island and its placements stay as they are. the grid has no props,
@@ -137,8 +137,7 @@ export function startViewer() {
       terrainTime = islandDone - started
       placementTime = performance.now() - islandDone
       replaceIslandGeometry(island, generated)
-      rebuildWater()
-      birdsLayer.reset(generated, view.seed)
+      birdsLayer.reset(generated, view.seed, rebuildWater())
       zoneOverlay.update(placements)
       rebuildProps()
       return
@@ -150,11 +149,11 @@ export function startViewer() {
     frameBox(camera, controls.target, grid.bounds)
   }
 
+  // the falls, for the birds to fly round
   function rebuildWater() {
-    waterLayer.update(
-      buildWater(generated, waterParams.flow),
-      buildWaterfalls(generated, view.seed, waterParams.flow),
-    )
+    const waterfalls = buildWaterfalls(generated, view.seed, waterParams.flow)
+    waterLayer.update(buildWater(generated, waterParams.flow), waterfalls)
+    return waterfalls
   }
 
   function rebuildProps() {
