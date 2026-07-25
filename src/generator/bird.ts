@@ -5,8 +5,8 @@ import type { Rng } from './random'
 type Corner = [x: number, y: number, z: number]
 
 // radians the wings sweep up and down from level, and flaps a second
-const FLAP_ANGLE = 0.6
-const FLAP_RATE = 2.5
+export const FLAP_ANGLE = 0.6
+export const FLAP_RATE = 2.5
 
 export type BirdMesh = PropMesh & {
   // per vertex, which wing it's on: -1 or 1 for the side, 0 for the body and
