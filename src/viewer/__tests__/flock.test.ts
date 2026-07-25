@@ -46,6 +46,12 @@ describe('createFlock', () => {
     expect(second).toEqual(first)
   })
 
+  it('takes no birds at all', () => {
+    const flock = createFlock(createRng(1), 0, AROUND, NOTHING)
+    steps(flock, 10)
+    expect(flock.positions).toHaveLength(0)
+  })
+
   it('starts every bird in its band round the island, over the top', () => {
     const { positions, home } = createFlock(createRng(3), 40, AROUND, NOTHING)
     expect(home.inner).toBeGreaterThan(0)

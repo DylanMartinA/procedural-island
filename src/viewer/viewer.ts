@@ -18,7 +18,7 @@ import { DEFAULT_PARAMS } from '../generator/params'
 import { placeOnIsland, type Placement } from '../generator/placement'
 import { scatterProps } from '../generator/props'
 import { buildWater } from '../generator/water'
-import { buildWaterfalls } from '../generator/waterfall'
+import { buildWaterfalls, type Waterfalls } from '../generator/waterfall'
 import { createBirdsLayer } from './birds'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
@@ -62,14 +62,17 @@ export function startViewer() {
     zones: false,
     props: true,
     water: true,
+    birds: true,
   }
   const params = { ...DEFAULT_PARAMS }
   const propParams = { treeDensity: 1 }
   const waterParams = { flow: 1 }
+  const birdParams = { birdCount: 24 }
   // kept from the last single view regenerate, which fills them in before
   // anything reads them, so the props can be rebuilt on their own
   let generated: IslandMesh
   let placements: Placement[]
+  let waterfalls: Waterfalls | undefined
   let terrainTime: number
   let placementTime: number
   // the island and whatever sits on it, bobbing and turning together. the
@@ -93,7 +96,7 @@ export function startViewer() {
   const statsPanel = createStatsPanel()
 
   // fires for the seed, the view toggle and every param alike
-  const panel = createPanel(view, params, propParams, waterParams)
+  const panel = createPanel(view, params, propParams, waterParams, birdParams)
   panel.onChange(({ property }) => {
     // already built along with the island, so these only need showing
     if (property === 'zones') {
@@ -108,9 +111,20 @@ export function startViewer() {
       waterLayer.group.visible = view.water
       return
     }
+    if (property === 'birds') {
+      birdsLayer.group.visible = view.birds
+      return
+    }
+    // a new flock round the same island
+    if (property === 'birdCount') {
+      if (!view.compare) resetBirds()
+      return
+    }
     // the island stays as it is, only its water gets rebuilt
     if (property === 'flow') {
-      if (!view.compare) birdsLayer.avoid(generated, rebuildWater())
+      if (view.compare) return
+      rebuildWater()
+      birdsLayer.avoid(generated, waterfalls)
       return
     }
     // the island and its placements stay as they are. the grid has no props,
@@ -137,7 +151,8 @@ export function startViewer() {
       terrainTime = islandDone - started
       placementTime = performance.now() - islandDone
       replaceIslandGeometry(island, generated)
-      birdsLayer.reset(generated, view.seed, rebuildWater())
+      rebuildWater()
+      resetBirds()
       zoneOverlay.update(placements)
       rebuildProps()
       return
@@ -149,11 +164,14 @@ export function startViewer() {
     frameBox(camera, controls.target, grid.bounds)
   }
 
-  // the falls, for the birds to fly round
+  // the falls are kept for the birds to fly round
   function rebuildWater() {
-    const waterfalls = buildWaterfalls(generated, view.seed, waterParams.flow)
+    waterfalls = buildWaterfalls(generated, view.seed, waterParams.flow)
     waterLayer.update(buildWater(generated, waterParams.flow), waterfalls)
-    return waterfalls
+  }
+
+  function resetBirds() {
+    birdsLayer.reset(generated, view.seed, waterfalls, birdParams.birdCount)
   }
 
   function rebuildProps() {

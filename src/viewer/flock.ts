@@ -4,6 +4,9 @@ import type { Waterfalls } from '../generator/waterfall'
 
 // seconds a step covers, so the flock moves the same at any frame rate
 export const FLOCK_STEP = 1 / 60
+// every bird checks every other each step, so this is what keeps a step
+// cheap
+export const MAX_BIRDS = 80
 // world units. birds within the first count as neighbors, and ones within
 // the second are too close
 const NEIGHBOR_RADIUS = 2.5

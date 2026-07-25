@@ -20,7 +20,6 @@ import {
 } from './flock'
 import { createIslandMaterial, faceColoredGeometry } from './island'
 
-const BIRD_COUNT = 24
 // steps the flock can catch up on in one frame. a longer gap, like the tab
 // being hidden, just slows the flock down for it
 const MAX_STEPS_PER_FRAME = 5
@@ -65,10 +64,13 @@ export function createBirdsLayer() {
   let birds: InstancedMesh | undefined
   let behind = 0
 
+  // like treeDensity and the water's flow, count is a hook for Elaris's
+  // growth stages: an island could draw more birds as it grows
   function reset(
     island: IslandMesh,
     seed: number,
     waterfalls: Waterfalls | undefined,
+    count: number,
   ) {
     if (birds !== undefined) {
       birds.geometry.dispose()
@@ -79,7 +81,7 @@ export function createBirdsLayer() {
     const bird = generateBird(rng)
     flock = createFlock(
       rng,
-      BIRD_COUNT,
+      count,
       aroundIsland(island),
       measureObstacles(island, waterfalls, island.rivers.length),
     )
