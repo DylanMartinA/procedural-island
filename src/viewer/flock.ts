@@ -13,6 +13,14 @@ export const MAX_SPEED = 3
 const SEPARATION = 4
 const ALIGNMENT = 1
 const COHESION = 0.6
+// how hard a bird gets pulled back for each world unit it's strayed
+const HOMING = 1.5
+// the band the flock keeps to, as shares of how far out the rim reaches, and
+// world units over the top of the island
+const BAND_INNER = 0.8
+const BAND_OUTER = 1.5
+const LOWEST = 1
+const HIGHEST = 4
 
 export type Flock = {
   count: number
@@ -23,6 +31,9 @@ export type Flock = {
   phases: Float32Array
   // three per bird, how hard it's being turned this step
   steering: Float32Array
+  // where it's pulled back to when it strays: a ring round the island's
+  // middle, and heights over its top
+  home: { inner: number; outer: number; low: number; high: number }
 }
 
 // scattered round a band about the island's middle, all heading the same way
@@ -37,10 +48,10 @@ export function createFlock(
   const phases = new Float32Array(count)
   for (let bird = 0; bird < count; bird++) {
     const angle = rng.range(0, Math.PI * 2)
-    const distance = around.radius * rng.range(0.9, 1.4)
+    const distance = around.radius * rng.range(BAND_INNER, BAND_OUTER)
     const speed = rng.range(MIN_SPEED, MAX_SPEED)
     positions[bird * 3] = Math.cos(angle) * distance
-    positions[bird * 3 + 1] = around.height + rng.range(1, 3)
+    positions[bird * 3 + 1] = around.height + rng.range(LOWEST, HIGHEST)
     positions[bird * 3 + 2] = Math.sin(angle) * distance
     velocities[bird * 3] = -Math.sin(angle) * speed
     velocities[bird * 3 + 2] = Math.cos(angle) * speed
@@ -52,6 +63,12 @@ export function createFlock(
     velocities,
     phases,
     steering: new Float32Array(count * 3),
+    home: {
+      inner: around.radius * BAND_INNER,
+      outer: around.radius * BAND_OUTER,
+      low: around.height + LOWEST,
+      high: around.height + HIGHEST,
+    },
   }
 }
 
@@ -112,6 +129,7 @@ export function stepFlock(flock: Flock) {
       COHESION * (middleZ / neighbors - z)
   }
   for (let bird = 0; bird < count; bird++) {
+    steerHome(flock, bird)
     for (let axis = 0; axis < 3; axis++) {
       velocities[bird * 3 + axis] += steering[bird * 3 + axis] * FLOCK_STEP
     }
@@ -120,6 +138,20 @@ export function stepFlock(flock: Flock) {
       positions[bird * 3 + axis] += velocities[bird * 3 + axis] * FLOCK_STEP
     }
   }
+}
+
+// nothing inside the band, and a pull back growing with how far out of it
+// a bird has got
+function steerHome({ positions, steering, home }: Flock, bird: number) {
+  const x = positions[bird * 3]
+  const y = positions[bird * 3 + 1]
+  const z = positions[bird * 3 + 2]
+  const out = Math.max(Math.hypot(x, z), 1e-9)
+  const stray = Math.max(out - home.outer, 0) - Math.max(home.inner - out, 0)
+  steering[bird * 3] -= (HOMING * stray * x) / out
+  steering[bird * 3 + 2] -= (HOMING * stray * z) / out
+  const climb = Math.max(home.low - y, 0) - Math.max(y - home.high, 0)
+  steering[bird * 3 + 1] += HOMING * climb
 }
 
 function clampSpeed(velocities: Float32Array, bird: number) {

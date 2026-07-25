@@ -11,6 +11,7 @@ import {
 const AROUND = { radius: 6, height: 1.5 }
 
 // birds at the given spots, flying the given ways
+// with a home that takes in everywhere, so only the flocking rules steer
 function flockOf(birds: { at: number[]; heading: number[] }[]): Flock {
   return {
     count: birds.length,
@@ -18,6 +19,7 @@ function flockOf(birds: { at: number[]; heading: number[] }[]): Flock {
     velocities: new Float32Array(birds.flatMap(({ heading }) => heading)),
     phases: new Float32Array(birds.length),
     steering: new Float32Array(birds.length * 3),
+    home: { inner: 0, outer: Infinity, low: -Infinity, high: Infinity },
   }
 }
 
@@ -38,12 +40,17 @@ describe('createFlock', () => {
     expect(second).toEqual(first)
   })
 
-  it('starts every bird round the island and over its top', () => {
-    const { positions } = createFlock(createRng(3), 40, AROUND)
+  it('starts every bird in its band round the island, over the top', () => {
+    const { positions, home } = createFlock(createRng(3), 40, AROUND)
+    expect(home.inner).toBeGreaterThan(0)
+    expect(home.low).toBeGreaterThan(AROUND.height)
     for (let bird = 0; bird < 40; bird++) {
       const [x, y, z] = vectorOf(positions, bird)
-      expect(Math.hypot(x, z)).toBeGreaterThanOrEqual(AROUND.radius * 0.9)
-      expect(y).toBeGreaterThan(AROUND.height)
+      const out = Math.hypot(x, z)
+      expect(out).toBeGreaterThanOrEqual(home.inner)
+      expect(out).toBeLessThanOrEqual(home.outer)
+      expect(y).toBeGreaterThanOrEqual(home.low)
+      expect(y).toBeLessThanOrEqual(home.high)
     }
   })
 })
@@ -95,5 +102,35 @@ describe('stepFlock', () => {
     steps(flock, 30)
     const middle = (flock.positions[3] + flock.positions[6]) / 2
     expect(flock.positions[0] - middle).toBeLessThan(start)
+  })
+})
+
+describe('keeping the flock round the island', () => {
+  it('holds every bird near its band and heights for a long flight', () => {
+    for (const seed of [1, 2, 3]) {
+      const flock = createFlock(createRng(seed), 40, AROUND)
+      const { inner, outer, low, high } = flock.home
+      // a minute in, long past where the start could still be holding it
+      steps(flock, 60 * 60)
+      for (let bird = 0; bird < flock.count; bird++) {
+        const [x, y, z] = vectorOf(flock.positions, bird)
+        const out = Math.hypot(x, z)
+        expect(out, `seed ${seed}`).toBeGreaterThan(inner - 2)
+        expect(out, `seed ${seed}`).toBeLessThan(outer + 2)
+        expect(y, `seed ${seed}`).toBeGreaterThan(low - 1.5)
+        expect(y, `seed ${seed}`).toBeLessThan(high + 1.5)
+      }
+    }
+  })
+
+  it('pulls a bird that has strayed back toward the band', () => {
+    const flock = createFlock(createRng(4), 1, AROUND)
+    flock.positions.set([AROUND.radius * 3, AROUND.height + 10, 0])
+    flock.velocities.set([2, 0, 0])
+    const start = Math.hypot(flock.positions[0], flock.positions[2])
+    steps(flock, 600)
+    const [x, y, z] = vectorOf(flock.positions, 0)
+    expect(Math.hypot(x, z)).toBeLessThan(start)
+    expect(y).toBeLessThan(AROUND.height + 10)
   })
 })
