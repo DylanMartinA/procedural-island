@@ -19,6 +19,7 @@ import { placeOnIsland, type Placement } from '../generator/placement'
 import { scatterProps } from '../generator/props'
 import { buildWater } from '../generator/water'
 import { buildWaterfalls } from '../generator/waterfall'
+import { createBirdsLayer } from './birds'
 import { createCompareGrid } from './compare'
 import { frameBox } from './framing'
 import { createPanel } from './gui'
@@ -85,6 +86,8 @@ export function startViewer() {
   single.add(zoneOverlay.points)
   const waterLayer = createWaterLayer()
   single.add(waterLayer.group)
+  const birdsLayer = createBirdsLayer()
+  single.add(birdsLayer.group)
   const grid = createCompareGrid()
   scene.add(grid.group)
   const statsPanel = createStatsPanel()
@@ -135,6 +138,7 @@ export function startViewer() {
       placementTime = performance.now() - islandDone
       replaceIslandGeometry(island, generated)
       rebuildWater()
+      birdsLayer.reset(generated, view.seed)
       zoneOverlay.update(placements)
       rebuildProps()
       return
@@ -221,16 +225,20 @@ export function startViewer() {
   resize()
   window.addEventListener('resize', resize)
 
+  let lastSeconds = 0
   renderer.setAnimationLoop((time) => {
     // the island moves rather than the camera, so the orbit controls keep the
     // view to themselves
     const seconds = time / 1000
+    const elapsed = seconds - lastSeconds
+    lastSeconds = seconds
     const bobAngle = (seconds / BOB_PERIOD) * Math.PI * 2
     const bob = BOB_HEIGHT * Math.sin(bobAngle)
     const spin = seconds * SPIN_SPEED
     single.position.y = bob
     single.rotation.y = spin
     waterLayer.animate(seconds)
+    birdsLayer.animate(seconds, elapsed)
     // the grid bobs as one, and each island spins in its own cell
     grid.group.position.y = bob
     for (const gridIsland of grid.islands) gridIsland.rotation.y = spin

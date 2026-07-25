@@ -29,7 +29,13 @@ export function createRng(seed: number) {
 
 // the seed itself drives the terrain. these steps get streams of their own,
 // so drawing more or less in one never moves what another draws
-export const RNG_STREAMS = { placement: 1, props: 2, river: 3, mist: 4 }
+export const RNG_STREAMS = {
+  placement: 1,
+  props: 2,
+  river: 3,
+  mist: 4,
+  birds: 5,
+}
 
 // murmur3's finalizer over the seed and the stream, so neighboring seeds and
 // streams start far apart in mulberry32's sequence
