@@ -37,7 +37,15 @@ export function addChannelPoints(
       isClearInside(footprint, station, spacing),
     )
     const outlet = points[path[path.length - 1]]
-    return cutHairpins([...clear, outlet], 2 * halfWidth)
+    const middle = cutHairpins([...clear, outlet], 2 * halfWidth)
+    // stations too close to the rim get dropped, and where the river runs
+    // along near it, what's left can cut across a bend in the outline. the
+    // path's own vertices are joined by edges of the top, so they never can
+    if (!crossesOutline(middle, footprint)) return middle
+    return cutHairpins(
+      path.map((vertex) => points[vertex]),
+      2 * halfWidth,
+    )
   })
   const interior = points
     .slice(footprint.length)
@@ -95,6 +103,24 @@ export function addChannelPoints(
     }
   })
   return { points: [...footprint, ...interior, ...added], channels }
+}
+
+function crossesOutline(polyline: Point2[], outline: Point2[]) {
+  for (let index = 0; index + 1 < polyline.length; index++) {
+    const from = polyline[index]
+    const to = polyline[index + 1]
+    for (let edge = 0; edge < outline.length; edge++) {
+      const start = outline[edge]
+      const end = outline[(edge + 1) % outline.length]
+      if (
+        turn(from, to, start) * turn(from, to, end) < 0 &&
+        turn(start, end, from) * turn(start, end, to) < 0
+      ) {
+        return true
+      }
+    }
+  }
+  return false
 }
 
 // where the river doubles back to within a width of itself, the two
