@@ -2,34 +2,51 @@
 
 How the prototype holds up against the brief's success criteria: whether islands stay valid
 across seeds, whether a seed rebuilds the same island, whether islands look like one set, how
-fast generation is, and where the approach runs out. Everything here is for generator version 2.
+fast generation is, and where the approach runs out. Everything here is for generator version 3,
+which added rivers, the water in them and waterfalls off the rim. The flock of birds is viewer
+only and has a section of its own.
 
 ## Validity across seeds
 
-`npm run sweep` generates 1000 islands at the default params and 1000 more with every param
-drawn at random from its full range, then places and scatters props on each one at full
-density. Every island goes through `validateMesh` (finite values, no collapsed triangles, every
-edge on exactly two triangles, consistent winding, positive volume) and the checks the
-validator can't make:
+`npm run sweep` generates 1000 islands at the default params, 1000 more with every param
+drawn at random from its full range and up to two rivers, and the defaults again with the
+water's flow at 0. It places and scatters props on each one at full density, and builds its
+water and waterfalls. Every island goes through `validateMesh` (finite values, no collapsed
+triangles, every edge on exactly two triangles, consistent winding, positive volume) and the
+checks the validator can't make:
 
 - the outline and every underside ring go once round the center without crossing themselves
 - each ring sits below the one above it, and reaches past it by under a tenth of the radius
-- no part of the top dips below the rim
+- the top only dips below the rim inside a river's channel and banks, and never more than half
+  way down to the first ring
+- every river's path ends on the rim and touches it nowhere else, and its bed sits below its
+  banks all the way
+- the water sits below the banks, and no waterfall passes through any of the island's triangles
+- with the flow at 0 there's no water and no falls at all
 - no placement sits on a face steeper than its zone allows
 - no corner of a prop's base floats above the ground or reaches out past the rim
 
-| batch         | failing | island triangles | props over all islands | time  |
-| ------------- | ------- | ---------------- | ---------------------- | ----- |
-| defaults      | 0       | 2280 to 2992     | 52,680                 | 7.1 s |
-| random params | 0       | 296 to 10,486    | 125,918                | 7.7 s |
+| batch         | failing | island triangles | rivers | props over all islands | time   |
+| ------------- | ------- | ---------------- | ------ | ---------------------- | ------ |
+| defaults      | 0       | 2266 to 2992     | 1019   | 44,276                 | 31.3 s |
+| random params | 0       | 270 to 10,014    | 927    | 112,207                | 31.1 s |
+| dry rivers    | 0       | 2266 to 2992     | 1019   | 44,276                 | 20.0 s |
+
+The first run with rivers found one random-params island where a second river ran along close
+to the rim, and what was left of its channel after the stations nearest the rim were dropped
+cut across a bend in the outline, leaving a hole. A channel that would cross the outline now
+keeps to the river's own path vertices instead, and that island is a test of its own.
 
 The unit tests keep smaller batches of the same checks (50 seeds at the defaults, 50 with
-random params, every param at its min and at its max, every terrace step count), so `npm test`
-runs in about 2.5 seconds.
+random params, 50 more with rivers on random params, every param at its min and at its max,
+every terrace step count), so `npm test` runs in about 15 seconds.
 
 The sweep doesn't check that the top and the underside never pass through each other in
-general. The top staying above the rim and the rings staying below it, each star-shaped around
-the same axis, is what stands in for that.
+general. The top staying above the rim outside the rivers and the rings staying below it, each
+star-shaped around the same axis, is what stands in for that. Where a river does cut under the
+rim's level, the notch is held to a share of how far the side wall has dropped by the nearest
+top points, and the channel tests check the carved top against the underside directly on
+islands with a single ring, where that wall runs furthest in.
 
 ## Determinism and reproducibility
 
@@ -40,11 +57,17 @@ moves the props already there.
 
 `GENERATOR_VERSION` covers everything built from a seed and params: the island, its
 placements and its props. It gets bumped whenever any of them would come out differently.
+Rivers, the mist under the falls and the flock's starting positions each draw from a stream of
+their own too, so an island with its rivers off is bit for bit what version 2 built. The
+number of rivers is drawn after the first one's source, so an island that gets one river gets
+the same one whatever the most allowed is.
 An island record (`src/generator/record.ts`) holds the seed, the generator version and the
 params, which is what Elaris would store per user. `saveIslandRecord` and `loadIslandRecord`
 write and read it as JSON. Loading rejects a record from another generator version, a seed
 that isn't a whole number from 0 to 4294967295, and params that are missing, unknown or not
-numbers, each with a message saying which, and runs the params through `clampParams`.
+numbers, each with a message saying which, and runs the params through `clampParams`. It also
+takes version 2 records, from before rivers, and loads them with `maxRivers` at 0, which
+rebuilds exactly the islands version 2 did.
 
 `hashMesh` is a 32-bit FNV-1a hash over the indices and the positions and face colors rounded
 to steps of 0.0001, so it only needs integer math and a port can reproduce it exactly. The
@@ -52,7 +75,9 @@ golden hash tests pin 25 islands (5 seeds, including 0 and 4294967295, across 5 
 the version 1 defaults, a small smooth island, a large lobed one with several tips, a terraced
 one and the densest settings), with the params written out rather than read from
 `DEFAULT_PARAMS`, since a stored record keeps its own params and the defaults can change
-without a version bump. A round trip test saves a record, loads it, regenerates the island and
+without a version bump. With rivers off they're still the version 2 hashes, and they also
+match when loaded from version 2 records. The same 25 islands with up to two rivers have
+hashes of their own. A round trip test saves a record, loads it, regenerates the island and
 checks it gets the same hash.
 
 To see how much engines actually differ, `npm run cross-engine` bundles the generator and runs
@@ -63,8 +88,11 @@ It needs macOS for that shell. On Node 22.12:
 - every island's positions, normals, indices, face colors and terrain metadata came out bit
   for bit the same, so every hash matched, and so did the prop meshes
 - placements and prop transforms didn't. About 4% of their values differed, by at most
-  9e-15, from the two engines' `Math.sin` and `Math.acos` disagreeing in the last bit. Every
+  1.1e-14, from the two engines' `Math.sin` and `Math.acos` disagreeing in the last bit. Every
   zone, prop kind and variant still matched
+
+That still holds at version 3, with up to two rivers carved into most of those islands. The
+water and the falls aren't part of that check yet.
 
 That's what the rounding in the hash is for. The island's own arrays are float32, which hides
 differences that small, but placements are left as doubles.
@@ -93,41 +121,91 @@ stayed where it was.
 None of this has been checked against the original Elaris mockup yet, which the brief says
 the proportions and styling should be finalized against.
 
+The water, the falls and the mist were looked at in the browser and read right, rippling down
+the river, streaking down the falls and puffing up below them, and so do islands with two
+rivers.
+
+## Rivers, water and birds
+
+**Rivers.** An island gets 0 to `maxRivers` rivers, drawn from its seed. Each starts on a high
+point well in from the rim and runs downhill to the rim by steepest descent, with hollows
+filled so it never gets stuck in one. Its channel is cut into the top: a flat bed that keeps
+dropping all the way, banks easing back up to the ground, and a notch where it runs out over
+the rim. A second river is routed around the first's channel and banks. Over 100 islands at
+the defaults, every island that drew two rivers kept both, with no crossings or shared
+outlets. With random params, 12 of 39 islands that drew two lost the second, where it couldn't find a
+source and a way to the rim clear of the first.
+
+**Outlet steering.** A river ending at the back of an inlet narrower than itself left its
+waterfall hanging well off the cliff, since the falls have to clear the inlet's walls. That
+happened on 2 of 100 islands at the defaults, and with random params on 237 of 1000, where
+underside rings bulging out past the rim do the same thing. A rim point now can't be an outlet
+if the rim or the rings beside it stick out more than 0.25 past it within the river's width,
+and the ground right next to one is kept clear too. Afterwards, none of 100 default islands has
+falls more than half a unit off their outlet, and 22 of 1000 random-param islands still do. The cost
+is that 28 of 1000 random-param islands that drew a river ended up with none, because their
+sources couldn't reach an outlet that was clear.
+
+**Water and falls.** The water is the top's own triangles round the river, cut off where the
+ground rises out of it, so its edge always meets the banks. It sits halfway from the bed to
+the banks at full flow, drops all the way along the river and is gone at a flow of 0, which
+makes the flow a growth-stage hook like tree density. The falls hang off each outlet as wide
+as the river, run down the cliff a short way, swing out and fade out by 6 units under the rim.
+Each row is pushed out until it clears the island, so ledges, bulging rings and tips never
+cut through it, and it narrows in coves rather than hanging off them.
+
+**Birds.** A flock of up to 80 gulls flies boids (separation, alignment and cohesion) on a
+fixed 60 steps a second, held to a band round the island above its top and steering clear of
+the island and the falls. Its starting positions come from a seeded stream, but it lives in
+the viewer, not the generator. In a test that holds the flock down against the cliff, past the
+ledges and through the falls, no bird got inside either over 1200 steps. The bird count is a
+growth-stage hook too.
+
 ## Performance
 
-`npm run benchmark`, on an Apple M4 with 16 GB and Node 22.12. 50 seeds per preset
-after a warmup, terrain being `generateIsland`, placement `placeOnIsland`, and props
-`scatterProps` at full density. Each cell is the median, then the 95th percentile, then the
-max.
+`npm run benchmark`, on an Apple M4 with 16 GB and Node 22.12. 50 seeds per preset after a
+warmup: terrain is `generateIsland`, placement `placeOnIsland`, props `scatterProps` at full
+density, water `buildWater` and falls `buildWaterfalls`, both at full flow. Each cell is the
+median, then the 95th percentile, then the max.
 
-| preset   | terrain ms           | placement ms    | props ms        | island triangles      | props           | prop triangles        |
-| -------- | -------------------- | --------------- | --------------- | --------------------- | --------------- | --------------------- |
-| defaults | 4.2 / 5.9 / 6.1      | 0.8 / 1.0 / 1.1 | 0.4 / 0.5 / 0.6 | 2610 / 2830 / 2844    | 53 / 71 / 76    | 2214 / 2924 / 3092    |
-| large    | 4.3 / 5.7 / 8.0      | 3.9 / 4.9 / 5.9 | 1.1 / 1.5 / 2.0 | 2618 / 2840 / 2854    | 495 / 618 / 619 | 22428 / 28108 / 28712 |
-| all min  | 31.3 / 38.6 / 49.7   | 0.9 / 1.1 / 1.6 | 0.9 / 1.1 / 2.2 | 3178 / 3192 / 3196    | 4 / 5 / 6       | 148 / 228 / 246       |
-| all max  | 2.3 / 3.3 / 4.8      | 7.2 / 8.5 / 9.3 | 0.4 / 0.7 / 1.8 | 8462 / 8484 / 8486    | 98 / 242 / 367  | 3828 / 10016 / 18180  |
-| densest  | 84.9 / 111.7 / 127.3 | 7.5 / 9.0 / 9.5 | 2.5 / 3.0 / 3.0 | 13368 / 14098 / 14606 | 641 / 743 / 790 | 28752 / 33642 / 35944 |
+All of these were measured in one session. The machine ran about half as fast as when the
+first edition of this table was made: the version 2 code itself took 8.5 ms at the defaults,
+where it had taken 4.2 ms then. Compare numbers within this table, not with older ones.
 
-Large is the defaults at radius 16. Densest is radius 16, stretched and lobed as far as the
-ranges go, with 128 outline points, a point spacing of 0.04 and 32 underside rings.
+| preset    | terrain ms            | placement ms       | props ms        | water ms        | falls ms           | island triangles      | props           | rivers    |
+| --------- | --------------------- | ------------------ | --------------- | --------------- | ------------------ | --------------------- | --------------- | --------- |
+| defaults  | 16.3 / 24.0 / 24.4    | 1.6 / 2.1 / 2.2    | 0.8 / 1.1 / 1.3 | 0.6 / 1.1 / 1.3 | 8.7 / 18.1 / 19.3  | 2604 / 2812 / 2840    | 40 / 69 / 70    | 2 / 2 / 2 |
+| no rivers | 8.6 / 11.5 / 11.9     | 1.5 / 1.9 / 2.1    | 0.8 / 1.0 / 1.1 | none            | none               | 2610 / 2830 / 2844    | 53 / 71 / 76    | 0 / 0 / 0 |
+| large     | 15.8 / 23.0 / 24.9    | 7.6 / 9.5 / 12.2   | 1.9 / 2.4 / 2.5 | 0.5 / 1.2 / 1.2 | 8.0 / 16.0 / 22.3  | 2606 / 2822 / 2850    | 417 / 578 / 618 | 2 / 2 / 2 |
+| all min   | 63.0 / 73.1 / 93.9    | 1.7 / 2.1 / 3.5    | 1.7 / 2.1 / 2.5 | none            | none               | 3178 / 3192 / 3196    | 4 / 5 / 6       | 0 / 0 / 0 |
+| all max   | 5.5 / 8.4 / 10.6      | 14.1 / 16.6 / 17.6 | 0.5 / 1.3 / 1.6 | 0.0 / 0.3 / 0.4 | 0.0 / 10.2 / 24.7  | 8462 / 8500 / 8500    | 63 / 242 / 367  | 0 / 1 / 1 |
+| densest   | 298.3 / 429.2 / 497.9 | 14.9 / 18.4 / 19.2 | 4.6 / 6.2 / 7.4 | 1.9 / 3.6 / 4.6 | 21.5 / 31.5 / 43.2 | 13176 / 14094 / 14492 | 560 / 709 / 733 | 2 / 2 / 2 |
 
-- At the defaults a whole island, placements and props included, takes about 5 ms.
-- Terrain time follows the top's point count, not the radius, since the point spacing scales
-  with the radius. Most of it is the Delaunay triangulation, which checks every triangle
+No rivers is the defaults with `maxRivers` at 0. Large is the defaults at radius 16. Densest
+is radius 16, stretched and lobed as far as the ranges go, with 128 outline points, a point
+spacing of 0.04 and 32 underside rings. All min has no rivers since `maxRivers` is 0 there.
+
+- At the defaults, an island with its placements, props, water and falls takes about 28 ms.
+- Rivers roughly double terrain time, since the top gets triangulated again round the
+  channels. Most of terrain time is the Delaunay triangulation, which checks every triangle
   against every new point. That's fine at the default 400 to 650 points, but the all min and
-  densest presets, with 1500 to 3200, take 30 to 120 ms.
-- Placement and props used to walk every top triangle for each lookup, which put props on a
-  large island at about 40 ms and on the densest at about 250 ms. They now go through a grid
-  over the top's triangles and land on exactly the same triangles as before.
+  densest presets, with 1500 to 3200, take 60 to 300 ms here, the densest twice over with its
+  rivers.
+- The falls cost more than the water. Each row of each fall clips the island's triangles near
+  its height to find how far out to push, and a fall in a cove gets built again narrower.
+- Placement and props go through a grid over the top's triangles, so they stay a few
+  milliseconds even on the biggest islands.
 - Prop count follows the island's area, since placements are a fixed world unit apart. A
-  radius 16 island at full density carries about 500 props and 22,000 prop triangles, more
-  than eight times the island itself.
+  radius 16 island at full density carries about 400 to 600 props, and rivers take some of
+  the ground they would have had.
+- One step of the flock at its most, 80 birds round a default island and its falls, takes
+  0.16 ms median and 0.18 ms at the 95th percentile. At 60 steps a second that's one a frame.
 
 The viewer gives every face its own three vertices so the face colors don't blend, so a
 default island is about 7800 vertices and 280 KB of positions, normals and colors on the GPU.
-The props are one instanced mesh per variant, so an island with its props is at most 7 draw
-calls. The production build is 624 KB of JavaScript, 157 KB gzipped, almost all of it
-three.js.
+The props are one instanced mesh per variant, the water, falls and mist one draw each, and the
+flock one instanced mesh, so an island with everything on is at most 11 draw calls. The
+production build is 641 KB of JavaScript, 166 KB gzipped, almost all of it three.js.
 
 ## Mobile integration
 
@@ -152,11 +230,34 @@ islands can't share their instanced draws, and draw calls are what would run out
 view with a lot of islands. Merging an island's props into one mesh per kind would cut that to
 3 per island.
 
-Generation runs once when an island loads, and again for the props only when the tree density
-changes, not per frame. A phone runs JavaScript several times slower than an M4, so expect
+Generation runs once when an island loads, again for the props only when the tree density
+changes and for the water and falls only when the flow does, not per frame. A phone runs JavaScript several times slower than an M4, so expect
 tens of milliseconds at the defaults, which is fine at load time. The densest settings would
 reach the better part of a second, so either keep production params near the defaults or
 generate off the UI thread (a web worker, or a Dart isolate).
+
+### Water and birds on a phone
+
+- **Overdraw.** The water surface, the falls and the mist are all transparent and drawn after
+  everything else, with the falls double sided so they show from behind through the gap at
+  the cliff. Up close a fall can cover a large share of the screen, and a pixel there can be
+  blended three or four times over: the falls' two sides, the mist in front and the water at
+  the top. Phones are usually limited by fill rate before triangles, so this is the first
+  thing to watch. Fewer mist points, alpha tested falls, or fading the falls out sooner when
+  the camera is close would all cut it.
+- **Triangles and draws.** The water adds a few hundred triangles per island and each fall 48,
+  next to an island of about 2600. Water, falls, mist and birds are four draw calls on top of
+  the island's seven.
+- **The flock.** Every bird checks every other each step, so its cost grows with the square
+  of the count. 0.16 ms a step for 80 birds on an M4 is probably around a millisecond on a
+  mid-range phone, at one step a frame. The flap is done on the GPU and only the instance
+  matrices go up each frame, 80 of them.
+- **Animation.** The ripples move the water's few hundred vertices on the CPU each frame, and
+  the streaks and mist rewrite a few hundred alphas and positions. Cheap, but they could move
+  into shaders like the flap if a phone needs the time back.
+- **Dart.** The flock, the water animation and the bird mesh's flap would all need porting
+  along with the generator for route 2. The bird mesh and the water are generator output and
+  covered by the same rules; the flock and the animations are viewer code, about 450 lines without comments.
 
 ### Route 1: the Three.js viewer in a WebView
 
@@ -180,7 +281,7 @@ sends taps back.
 
 ### Route 2: porting the generator to Dart
 
-`src/generator/` has no dependencies and no DOM or Three.js access, about 1900 lines of code
+`src/generator/` has no dependencies and no DOM or Three.js access, about 3100 lines of code
 without comments, and its output is typed arrays that map straight onto `Float32List` and
 `Uint32List`.
 
@@ -248,7 +349,22 @@ so starting with one doesn't block the other.
   sitting right on a zone threshold could change zone on another engine or in a port. Rounding
   to 0.0001 also can't rule out a value landing within a hair of a rounding boundary, so a
   failing hash in a port means looking closer, not that the port is necessarily wrong.
-- **Placement.** Zones come from slope, height and distance to the edge alone. There's no
-  notion of paths, clearings, water or anything placed by hand, and props are two kinds with
-  three variants each, with no lower detail versions for distance.
+- **Placement.** Zones come from slope, height and distance to the edge, and anything in a
+  river or on its banks is in a river zone that takes nothing. There's no notion of paths,
+  clearings or anything placed by hand, and props are two kinds with three variants each, with
+  no lower detail versions for distance.
+- **Rivers.** At most two, each running alone from its source to the rim, with no tributaries,
+  lakes or deltas. Hairpins tighter than the channel's width get cut off. With random params,
+  a second river can't always find a way round the first, and a few islands lose their rivers
+  to inlets they can't get out past. Neither happened at the defaults.
+- **Falls.** At the defaults they all hang off their outlets, but with random params about 2%
+  still hang more than half a unit off the cliff, where the underside's rings bulge out past
+  the rim more than the outlet check looks for.
+- **Water.** It's the top's own triangles, so its edge is only as fine as the triangulation.
+  The ripples, the streaks down the falls and the mist's drift are viewer animation, not
+  generator output.
+- **Birds.** The flock is viewer only. It starts from a seeded stream and steps at a fixed
+  rate, but how many steps it has taken by a given moment depends on the frame rate, so two
+  devices won't show the same birds in the same places. It steers round the widest the island
+  reaches at each height, so it keeps further off stretched islands than it needs to.
 - **Measurements.** All timings are desktop V8. Nothing has been run on a phone yet.
