@@ -46,6 +46,8 @@ export type Prop = {
 export type PropSet = {
   meshes: Record<PropKind, PropMesh[]>
   props: Prop[]
+  // the top of each tree, in the same order as the trees in props
+  perches: Vec3[]
 }
 
 // seed is the island's. on a stream of its own, so the props can be rebuilt
@@ -69,7 +71,9 @@ export function scatterProps(
     tree: meshes.tree.map(baseCorners),
     rock: meshes.rock.map(baseCorners),
   }
+  const tops = meshes.tree.map(highestPoint)
   const props: Prop[] = []
+  const perches: Vec3[] = []
   for (const placement of placements) {
     // drawn for every placement, prop or not, so one changing zone doesn't
     // reshuffle the props on all the others after it
@@ -93,12 +97,26 @@ export function scatterProps(
       scale: min + scaleRoll * (max - min),
     }
     const sink = sinkDepth(surface, prop, bases[kind][variant])
-    props.push({
-      ...prop,
-      position: { ...prop.position, y: prop.position.y - sink },
+    const position = { ...prop.position, y: prop.position.y - sink }
+    props.push({ ...prop, position })
+    if (kind !== 'tree') continue
+    const top = orient(tops[variant], prop)
+    perches.push({
+      x: position.x + top.x,
+      y: position.y + top.y,
+      z: position.z + top.z,
     })
   }
-  return { meshes, props }
+  return { meshes, props, perches }
+}
+
+function highestPoint({ positions }: PropMesh): Vec3 {
+  let highest = 0
+  for (let vertex = 3; vertex < positions.length; vertex += 3) {
+    if (positions[vertex + 1] > positions[highest + 1]) highest = vertex
+  }
+  const [x, y, z] = positions.subarray(highest, highest + 3)
+  return { x, y, z }
 }
 
 // the corners of the mesh's flat base, the ones sitting on y = 0
