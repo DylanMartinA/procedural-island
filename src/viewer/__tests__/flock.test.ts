@@ -23,6 +23,7 @@ function flockOf(birds: { at: number[]; heading: number[] }[]): Flock {
     positions: new Float32Array(birds.flatMap(({ at }) => at)),
     velocities: new Float32Array(birds.flatMap(({ heading }) => heading)),
     phases: new Float32Array(birds.length),
+    modes: new Uint8Array(birds.length),
     steering: new Float32Array(birds.length * 3),
     home: { inner: 0, outer: Infinity, low: -Infinity, high: Infinity },
     obstacles: NOTHING,

@@ -35,6 +35,9 @@ const SLICE_HEIGHT = 0.5
 // seconds ahead a bird looks for what it's about to fly into
 const LOOK_AHEAD = 0.3
 
+// what each bird is up to
+export const MODES = { flying: 0, perched: 1 }
+
 // what the flock flies round
 export type Obstacles = {
   // the island's highest point, and the furthest it reaches from its axis in
@@ -53,6 +56,8 @@ export type Flock = {
   velocities: Float32Array
   // per bird, a share of a flap, so they don't flap in step
   phases: Float32Array
+  // per bird, one of MODES
+  modes: Uint8Array
   // three per bird, how hard it's being turned this step
   steering: Float32Array
   // where it's pulled back to when it strays: a ring round the island's
@@ -88,6 +93,7 @@ export function createFlock(
     positions,
     velocities,
     phases,
+    modes: new Uint8Array(count),
     steering: new Float32Array(count * 3),
     home: {
       inner: around.radius * BAND_INNER,
@@ -154,13 +160,14 @@ export function measureObstacles(
   return { top, reaches: widened, falls }
 }
 
-// one step of separation, alignment and cohesion. every bird looks at every
-// other, fine at a few dozen. plain numbers rather than vectors, so a step
-// makes no garbage
+// one step of separation, alignment and cohesion for the birds in the air.
+// every one looks at every other, fine at a few dozen. plain numbers rather
+// than vectors, so a step makes no garbage
 export function stepFlock(flock: Flock) {
-  const { count, positions, velocities, steering } = flock
+  const { count, positions, velocities, steering, modes } = flock
   steering.fill(0)
   for (let bird = 0; bird < count; bird++) {
+    if (modes[bird] !== MODES.flying) continue
     const x = positions[bird * 3]
     const y = positions[bird * 3 + 1]
     const z = positions[bird * 3 + 2]
@@ -175,7 +182,7 @@ export function stepFlock(flock: Flock) {
     let middleZ = 0
     let neighbors = 0
     for (let other = 0; other < count; other++) {
-      if (other === bird) continue
+      if (other === bird || modes[other] !== MODES.flying) continue
       const offsetX = x - positions[other * 3]
       const offsetY = y - positions[other * 3 + 1]
       const offsetZ = z - positions[other * 3 + 2]
@@ -211,6 +218,7 @@ export function stepFlock(flock: Flock) {
       COHESION * (middleZ / neighbors - z)
   }
   for (let bird = 0; bird < count; bird++) {
+    if (modes[bird] !== MODES.flying) continue
     steerHome(flock, bird)
     steerClear(flock, bird)
     for (let axis = 0; axis < 3; axis++) {

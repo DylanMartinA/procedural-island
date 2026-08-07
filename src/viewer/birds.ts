@@ -1,30 +1,39 @@
 import {
   BufferAttribute,
+  Euler,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
   Matrix4,
   Vector2,
-  Vector3,
 } from 'three'
-import { FLAP_ANGLE, FLAP_RATE, generateBird } from '../generator/bird'
+import {
+  FLAP_ANGLE,
+  FLAP_RATE,
+  FOLD_BACK,
+  FOLD_IN,
+  generateBird,
+} from '../generator/bird'
 import type { IslandMesh } from '../generator/island'
+import type { Vec3 } from '../generator/placement'
 import { createRng, RNG_STREAMS, streamSeed } from '../generator/random'
 import type { Waterfalls } from '../generator/waterfall'
 import {
   createFlock,
   FLOCK_STEP,
   measureObstacles,
+  MODES,
   stepFlock,
   type Flock,
 } from './flock'
 import { createIslandMaterial, faceColoredGeometry } from './island'
+import { createPerching, type Perching } from './perching'
 
 // steps the flock can catch up on in one frame. a longer gap, like the tab
 // being hidden, just slows the flock down for it
 const MAX_STEPS_PER_FRAME = 5
-
-const UP = new Vector3(0, 1, 0)
+// radians a perched bird's beak tips up
+const PERCHED_PITCH = 0.45
 
 // the flock round the island, one instanced mesh for all of it. seeded from
 // the island's seed, so the same island always starts with the same birds in
@@ -34,8 +43,8 @@ export function createBirdsLayer() {
   const time = { value: 0 }
   const hinge = { value: new Vector2() }
   const material = createIslandMaterial()
-  // the same turn about the hinge as flapBird, done on the gpu so every bird
-  // can share the one mesh and still flap on its own phase
+  // the same as poseBird, done on the gpu so every bird can share the one
+  // mesh and still flap on its own phase
   material.onBeforeCompile = (shader) => {
     shader.uniforms.time = time
     shader.uniforms.hinge = hinge
@@ -45,22 +54,28 @@ export function createBirdsLayer() {
         `#include <common>
         attribute float wing;
         attribute float phase;
+        attribute float fold;
         uniform float time;
         uniform vec2 hinge;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-        float flapTurn = ${FLAP_ANGLE.toFixed(4)} *
-          sin((time * ${FLAP_RATE.toFixed(4)} + phase) * 6.2831853);
-        vec2 fromHinge = vec2(transformed.x - wing * hinge.x, transformed.y - hinge.y);
-        transformed.x = wing * hinge.x + fromHinge.x * cos(flapTurn) -
-          wing * fromHinge.y * sin(flapTurn);
-        transformed.y = hinge.y + wing * fromHinge.x * sin(flapTurn) +
-          fromHinge.y * cos(flapTurn);`,
+        if (wing != 0.0) {
+          float flapTurn = ${FLAP_ANGLE.toFixed(4)} * (1.0 - fold) *
+            sin((time * ${FLAP_RATE.toFixed(4)} + phase) * 6.2831853);
+          float outward = wing * transformed.x - hinge.x;
+          float spread = outward * (1.0 - ${FOLD_IN.toFixed(4)} * fold);
+          float upY = transformed.y - hinge.y;
+          transformed.x = wing *
+            (hinge.x + spread * cos(flapTurn) - upY * sin(flapTurn));
+          transformed.y = hinge.y + spread * sin(flapTurn) + upY * cos(flapTurn);
+          transformed.z -= outward * ${FOLD_BACK.toFixed(4)} * fold;
+        }`,
       )
   }
   let flock: Flock
+  let perching: Perching
   let birds: InstancedMesh | undefined
   let behind = 0
 
@@ -71,6 +86,7 @@ export function createBirdsLayer() {
     seed: number,
     waterfalls: Waterfalls | undefined,
     count: number,
+    perches: Vec3[],
   ) {
     if (birds !== undefined) {
       birds.geometry.dispose()
@@ -85,6 +101,7 @@ export function createBirdsLayer() {
       aroundIsland(island),
       measureObstacles(island, waterfalls, island.rivers.length),
     )
+    perching = createPerching(flock, perches, rng)
     hinge.value.set(bird.hinge.x, bird.hinge.y)
     const geometry = faceColoredGeometry(bird)
     // the geometry has three corners of its own per face, so each corner
@@ -98,6 +115,10 @@ export function createBirdsLayer() {
       'phase',
       new InstancedBufferAttribute(flock.phases, 1),
     )
+    const folds = Float32Array.from(flock.modes, (mode) =>
+      mode === MODES.perched ? 1 : 0,
+    )
+    geometry.setAttribute('fold', new InstancedBufferAttribute(folds, 1))
     birds = new InstancedMesh(geometry, material, flock.count)
     // the bounds are one bird's at the origin, nowhere near the flock
     birds.frustumCulled = false
@@ -111,9 +132,7 @@ export function createBirdsLayer() {
     flock.obstacles = measureObstacles(island, waterfalls, island.rivers.length)
   }
 
-  const forward = new Vector3()
-  const right = new Vector3()
-  const up = new Vector3()
+  const turn = new Euler(0, 0, 0, 'YXZ')
   const matrix = new Matrix4()
 
   function animate(seconds: number, elapsed: number) {
@@ -124,13 +143,19 @@ export function createBirdsLayer() {
       behind -= FLOCK_STEP
     }
     time.value = seconds
-    const { positions, velocities } = flock
+    const { positions, velocities, modes } = flock
     for (let bird = 0; bird < flock.count; bird++) {
-      // beak along the way it's flying, wings level with the ground
-      forward.fromArray(velocities, bird * 3).normalize()
-      right.crossVectors(UP, forward).normalize()
-      up.crossVectors(forward, right)
-      matrix.makeBasis(right, up, forward)
+      // beak along the way it's flying, wings level with the ground. a turn
+      // about x the positive way tips the beak down
+      if (modes[bird] === MODES.perched) {
+        turn.set(-PERCHED_PITCH, perching.headings[bird], 0)
+      } else {
+        const x = velocities[bird * 3]
+        const y = velocities[bird * 3 + 1]
+        const z = velocities[bird * 3 + 2]
+        turn.set(-Math.atan2(y, Math.hypot(x, z)), Math.atan2(x, z), 0)
+      }
+      matrix.makeRotationFromEuler(turn)
       matrix.setPosition(
         positions[bird * 3],
         positions[bird * 3 + 1],

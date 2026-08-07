@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { flapBird, generateBird, wingAngle } from '../bird'
+import { generateBird, poseBird, wingAngle } from '../bird'
 import { createRng } from '../random'
 import { validateMesh } from '../validate'
 
@@ -50,7 +50,7 @@ describe('generateBird', () => {
   })
 })
 
-describe('flapBird', () => {
+describe('poseBird', () => {
   const bird = generateBird(createRng(7))
 
   function corner(positions: Float32Array, vertex: number) {
@@ -58,16 +58,17 @@ describe('flapBird', () => {
   }
 
   it('leaves the bird as it was with its wings level', () => {
-    expect(flapBird(bird, 0)).toEqual(bird.positions)
+    expect(poseBird(bird, 0, 0)).toEqual(bird.positions)
   })
 
   it('only moves the wings, and keeps them their own shape', () => {
-    const flapped = flapBird(bird, 0.5)
+    const flapped = poseBird(bird, 0.5, 0)
     bird.wings.forEach((side, vertex) => {
       const before = corner(bird.positions, vertex)
       const after = corner(flapped, vertex)
       if (side === 0) {
         expect(after).toEqual(before)
+        expect(corner(poseBird(bird, 0.5, 0.6), vertex)).toEqual(before)
         return
       }
       // the same distance from the hinge, and the same distance along it
@@ -92,9 +93,23 @@ describe('flapBird', () => {
     )
     for (const tip of tips) {
       const level = bird.positions[tip * 3 + 1]
-      expect(flapBird(bird, 0.5)[tip * 3 + 1]).toBeGreaterThan(level + 0.1)
-      expect(flapBird(bird, -0.5)[tip * 3 + 1]).toBeLessThan(level - 0.1)
+      expect(poseBird(bird, 0.5, 0)[tip * 3 + 1]).toBeGreaterThan(level + 0.1)
+      expect(poseBird(bird, -0.5, 0)[tip * 3 + 1]).toBeLessThan(level - 0.1)
     }
+  })
+
+  it('tucks the wings back along the body when folded, and stops the flap', () => {
+    const widest = (positions: Float32Array) =>
+      Math.max(...positions.filter((_, index) => index % 3 === 0))
+    const folded = poseBird(bird, 0, 1)
+    expect(widest(folded)).toBeLessThan(widest(bird.positions) * 0.3)
+    bird.wings.forEach((side, vertex) => {
+      if (side === 0) return
+      expect(folded[vertex * 3 + 2]).toBeLessThanOrEqual(
+        bird.positions[vertex * 3 + 2],
+      )
+    })
+    expect(poseBird(bird, 0.5, 1)).toEqual(folded)
   })
 })
 
