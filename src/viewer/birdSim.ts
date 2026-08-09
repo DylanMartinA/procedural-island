@@ -16,7 +16,7 @@ import {
 
 // everything the birds get up to, kept clear of three so it can be stepped
 // and checked on its own
-export type BirdSim = { flock: Flock; perching: Perching }
+export type BirdSim = { flock: Flock; perching: Perching; rng: Rng }
 
 export function createBirdSim(
   rng: Rng,
@@ -26,12 +26,12 @@ export function createBirdSim(
   perches: Vec3[],
 ): BirdSim {
   const flock = createFlock(rng, count, around, obstacles)
-  return { flock, perching: createPerching(flock, perches, rng) }
+  return { flock, perching: createPerching(flock, perches, rng), rng }
 }
 
-export function stepBirdSim({ flock, perching }: BirdSim) {
+export function stepBirdSim({ flock, perching, rng }: BirdSim) {
   steerFlock(flock)
   steerPerching(flock, perching)
   moveFlock(flock)
-  updatePerching(flock, perching)
+  updatePerching(flock, perching, rng)
 }
