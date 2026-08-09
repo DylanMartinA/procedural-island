@@ -157,9 +157,12 @@ export function createBirdsLayer() {
       const fold = folds.array[bird] + (perched ? folding : -folding)
       folds.array[bird] = Math.min(Math.max(fold, 0), 1)
       // beak along the way it's flying, wings level with the ground. a turn
-      // about x the positive way tips the beak down
+      // about x the positive way tips the beak down. off the perch but not
+      // yet in the flock, a bird can be going too slowly for its velocity to
+      // say which way it faces, so it keeps the heading the sim gives it
+      const heading = sim.perching.headings[bird]
       if (perched) {
-        turn.set(-PERCHED_PITCH, sim.perching.headings[bird], 0)
+        turn.set(-PERCHED_PITCH, heading, 0)
       } else {
         const x = velocities[bird * 3]
         const y = velocities[bird * 3 + 1]
@@ -167,7 +170,7 @@ export function createBirdsLayer() {
         const pitch = Math.atan2(y, Math.hypot(x, z))
         turn.set(
           -Math.min(Math.max(pitch, -MOST_PITCH), MOST_PITCH),
-          Math.atan2(x, z),
+          modes[bird] === MODES.flying ? Math.atan2(x, z) : heading,
           0,
         )
       }

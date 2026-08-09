@@ -36,7 +36,7 @@ const SLICE_HEIGHT = 0.5
 const LOOK_AHEAD = 0.3
 
 // what each bird is up to
-export const MODES = { flying: 0, perched: 1, takingOff: 2 }
+export const MODES = { flying: 0, perched: 1, takingOff: 2, landing: 3 }
 
 // what the flock flies round
 export type Obstacles = {

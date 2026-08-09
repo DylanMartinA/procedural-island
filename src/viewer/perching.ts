@@ -5,8 +5,10 @@ import { FLOCK_STEP, MODES, type Flock } from './flock'
 // the share of the flock that starts out in the trees, as far as there are
 // perches to go round
 const START_PERCHED = 0.5
-// the most seconds a bird sits before it takes off
-const LONGEST_SIT = 40
+// seconds a bird sits before it takes off, and flies before it looks for a
+// perch to land on
+const SIT_TIME = { min: 8, max: 40 }
+const FLIGHT_TIME = { min: 10, max: 40 }
 // world units a second up and forward a bird climbs out at, and how hard it
 // gets pulled toward that for each unit a second it's off
 const CLIMB = 1.6
@@ -21,6 +23,21 @@ const FOLLOW_CHANCE = 0.5
 const FOLLOW_DELAY = { min: 0.1, max: 0.8 }
 // the most radians to either side of its leader's way a follower heads off
 const FOLLOW_SPREAD = 0.3
+// world units a second a bird comes in to land at, slowing by the second
+// for each unit closer once it's near, down to the last
+const LAND_SPEED = 2
+const SLOWING = 1.5
+const TOUCHDOWN_SPEED = 0.15
+// how steeply it comes down onto its perch, height for each unit across
+const GLIDE = 2
+// how hard it gets pulled toward the way it wants to go, for each unit a
+// second it's off
+const LAND_PULL = 4
+// world units from its perch it settles at
+const SETTLE_DISTANCE = 0.05
+// world units a second across it has to be moving for its heading to be
+// worth taking from that
+const TURNING_SPEED = 0.3
 
 export type Perching = {
   // three per perch
@@ -30,10 +47,10 @@ export type Perching = {
   // per bird, the perch it's on, -1 for none
   perchOf: Int32Array
   // per bird, radians round y from +z, the way it faces on its perch and
-  // heads off from it
+  // heads off from it, or last flew coming in to land
   headings: Float32Array
-  // per bird, seconds until a perched bird takes off, or a climbing one has
-  // climbed for long enough
+  // per bird, seconds until a perched bird takes off, a climbing one has
+  // climbed for long enough, or a flying one goes looking for a perch
   timers: Float32Array
   // per bird, the one it's about to take off after, -1 if it'll go on its own
   leaders: Int32Array
@@ -57,47 +74,119 @@ export function createPerching(
     Math.round(flock.count * START_PERCHED),
     perches.length,
   )
-  for (let bird = 0; bird < perched; bird++) {
-    settle(flock, perching, bird, pickFreePerch(perching, rng))
-    perching.headings[bird] = rng.range(0, Math.PI * 2)
-    perching.timers[bird] = rng.range(0, LONGEST_SIT)
+  // started part way through, so the first ones don't all wait out the
+  // shortest sit or flight
+  for (let bird = 0; bird < flock.count; bird++) {
+    if (bird < perched) {
+      settle(flock, perching, bird, pickFreePerch(perching, rng))
+      perching.headings[bird] = rng.range(0, Math.PI * 2)
+    }
+    const { max } = bird < perched ? SIT_TIME : FLIGHT_TIME
+    perching.timers[bird] = rng.range(0, max)
   }
   return perching
 }
 
-// climbing birds pulled up and forward the way they faced on the perch.
-// nothing pushes them off the island, which they're right on top of
+// climbing birds pulled up and forward the way they faced on the perch, and
+// landing ones in to theirs
 export function steerPerching(flock: Flock, perching: Perching) {
   const { count, modes, velocities, steering } = flock
+  const wanted = [0, 0, 0]
   for (let bird = 0; bird < count; bird++) {
-    if (modes[bird] !== MODES.takingOff) continue
-    const heading = perching.headings[bird]
-    const wanted = [
-      Math.sin(heading) * CLIMB_FORWARD,
-      CLIMB,
-      Math.cos(heading) * CLIMB_FORWARD,
-    ]
-    for (let axis = 0; axis < 3; axis++) {
-      steering[bird * 3 + axis] +=
-        CLIMB_PULL * (wanted[axis] - velocities[bird * 3 + axis])
+    if (modes[bird] === MODES.takingOff) {
+      const heading = perching.headings[bird]
+      wanted[0] = Math.sin(heading) * CLIMB_FORWARD
+      wanted[1] = CLIMB
+      wanted[2] = Math.cos(heading) * CLIMB_FORWARD
+      for (let axis = 0; axis < 3; axis++) {
+        steering[bird * 3 + axis] +=
+          CLIMB_PULL * (wanted[axis] - velocities[bird * 3 + axis])
+      }
+    } else if (modes[bird] === MODES.landing) {
+      steerLanding(flock, perching, bird, wanted)
     }
   }
 }
 
-// perched birds take off once they've sat long enough, and climbing ones join
-// the flock once they're up at its heights
+// in at the bottom of the flock's band, then down a cone round the perch
+// steep enough to stay over the ground by the trees. birds set off from the
+// flock, up over the island's top, and from anywhere above the cone a
+// straight line in stays above it, so nothing has to push them off the
+// island. the flock's push would, since it takes everything under the top
+// as solid
+function steerLanding(
+  flock: Flock,
+  perching: Perching,
+  bird: number,
+  wanted: number[],
+) {
+  const { positions, velocities, steering, home } = flock
+  const perch = perching.perchOf[bird]
+  const x = positions[bird * 3]
+  const y = positions[bird * 3 + 1]
+  const z = positions[bird * 3 + 2]
+  const perchX = perching.perches[perch * 3]
+  const perchY = perching.perches[perch * 3 + 1]
+  const perchZ = perching.perches[perch * 3 + 2]
+  const across = Math.hypot(perchX - x, perchZ - z)
+  const aimY =
+    perchY + Math.min(across * GLIDE, Math.max(home.low - perchY, 0))
+  const toAim = Math.max(Math.hypot(perchX - x, aimY - y, perchZ - z), 1e-9)
+  const left = Math.hypot(perchX - x, perchY - y, perchZ - z)
+  const speed = Math.min(Math.max(left * SLOWING, TOUCHDOWN_SPEED), LAND_SPEED)
+  wanted[0] = ((perchX - x) / toAim) * speed
+  wanted[1] = ((aimY - y) / toAim) * speed
+  wanted[2] = ((perchZ - z) / toAim) * speed
+  for (let axis = 0; axis < 3; axis++) {
+    steering[bird * 3 + axis] +=
+      LAND_PULL * (wanted[axis] - velocities[bird * 3 + axis])
+  }
+  const acrossSpeed = Math.hypot(velocities[bird * 3], velocities[bird * 3 + 2])
+  if (acrossSpeed > TURNING_SPEED) {
+    perching.headings[bird] = Math.atan2(
+      velocities[bird * 3],
+      velocities[bird * 3 + 2],
+    )
+  }
+}
+
+// perched birds take off once they've sat long enough, climbing ones join
+// the flock once they're up at its heights, flying ones go looking for a
+// perch now and then, and landing ones settle once they're on it
 export function updatePerching(flock: Flock, perching: Perching, rng: Rng) {
   const { count, modes, positions, home } = flock
-  const { timers } = perching
+  const { timers, perches, perchOf } = perching
   for (let bird = 0; bird < count; bird++) {
-    if (modes[bird] === MODES.perched) {
-      timers[bird] -= FLOCK_STEP
+    const mode = modes[bird]
+    if (mode !== MODES.landing) timers[bird] -= FLOCK_STEP
+    if (mode === MODES.perched) {
       if (timers[bird] <= 0) takeOff(flock, perching, bird, rng)
-    } else if (modes[bird] === MODES.takingOff) {
-      timers[bird] -= FLOCK_STEP
+    } else if (mode === MODES.takingOff) {
       if (timers[bird] <= 0 && positions[bird * 3 + 1] >= home.low) {
         modes[bird] = MODES.flying
+        timers[bird] = rng.range(FLIGHT_TIME.min, FLIGHT_TIME.max)
       }
+    } else if (mode === MODES.flying) {
+      if (timers[bird] > 0) continue
+      const perch = pickFreePerch(perching, rng)
+      if (perch === -1) {
+        timers[bird] = rng.range(FLIGHT_TIME.min, FLIGHT_TIME.max)
+        continue
+      }
+      // taken from here on, so nobody else heads for it too
+      modes[bird] = MODES.landing
+      perching.takenBy[perch] = bird
+      perchOf[bird] = perch
+    } else if (mode === MODES.landing) {
+      const perch = perchOf[bird]
+      const left = Math.hypot(
+        perches[perch * 3] - positions[bird * 3],
+        perches[perch * 3 + 1] - positions[bird * 3 + 1],
+        perches[perch * 3 + 2] - positions[bird * 3 + 2],
+      )
+      if (left > SETTLE_DISTANCE) continue
+      settle(flock, perching, bird, perch)
+      timers[bird] = rng.range(SIT_TIME.min, SIT_TIME.max)
     }
   }
 }
