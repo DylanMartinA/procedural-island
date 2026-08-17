@@ -139,6 +139,31 @@ describe('scatterProps', () => {
     }
   })
 
+  it('puts a perch on the top of every tree', () => {
+    for (const seed of SEEDS) {
+      for (const treeDensity of [0, 0.5, 1]) {
+        const { propSet } = populate(seed, DEFAULT_PARAMS, treeDensity)
+        const trees = propSet.props.filter((prop) => prop.kind === 'tree')
+        expect(propSet.perches).toHaveLength(trees.length)
+        trees.forEach((tree, index) => {
+          const { positions } = propSet.meshes.tree[tree.variant]
+          let top = [0, -Infinity, 0]
+          for (let vertex = 0; vertex < positions.length; vertex += 3) {
+            const [x, y, z] = positions.subarray(vertex, vertex + 3)
+            const placed = placePoint({ x, y, z }, tree)
+            if (placed[1] > top[1]) top = placed
+          }
+          const { x, y, z } = propSet.perches[index]
+          expect([x, y, z].map((value, axis) => value - top[axis])).toEqual([
+            expect.closeTo(0, 9),
+            expect.closeTo(0, 9),
+            expect.closeTo(0, 9),
+          ])
+        })
+      }
+    }
+  })
+
   it('picks variants, turns and scales in range', () => {
     for (const seed of SEEDS) {
       const { propSet } = populate(seed)

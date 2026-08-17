@@ -7,6 +7,10 @@ type Corner = [x: number, y: number, z: number]
 // radians the wings sweep up and down from level, and flaps a second
 export const FLAP_ANGLE = 0.6
 export const FLAP_RATE = 2.5
+// folded all the way, how far each point of a wing pulls in toward the hinge
+// and back along the body, as shares of how far out from the hinge it was
+export const FOLD_IN = 0.85
+export const FOLD_BACK = 0.8
 
 export type BirdMesh = PropMesh & {
   // per vertex, which wing it's on: -1 or 1 for the side, 0 for the body and
@@ -102,18 +106,21 @@ export function wingAngle(seconds: number, phase: number) {
   return FLAP_ANGLE * Math.sin((seconds * FLAP_RATE + phase) * Math.PI * 2)
 }
 
-// the bird's positions with each wing turned up by angle about its hinge,
-// both tips rising together
-export function flapBird(bird: BirdMesh, angle: number) {
+// the bird's positions with its wings folded by fold, from 0 spread out to 1
+// tucked along its sides, then each turned up by angle about its hinge, both
+// tips rising together. the flap dies away as the wings fold
+export function poseBird(bird: BirdMesh, angle: number, fold: number) {
   const positions = new Float32Array(bird.positions)
-  const cos = Math.cos(angle)
-  const sin = Math.sin(angle)
+  const cos = Math.cos(angle * (1 - fold))
+  const sin = Math.sin(angle * (1 - fold))
   bird.wings.forEach((side, vertex) => {
     if (side === 0) return
-    const outX = positions[vertex * 3] - side * bird.hinge.x
+    const outward = side * positions[vertex * 3] - bird.hinge.x
+    const spread = outward * (1 - FOLD_IN * fold)
     const upY = positions[vertex * 3 + 1] - bird.hinge.y
-    positions[vertex * 3] = side * bird.hinge.x + outX * cos - side * upY * sin
-    positions[vertex * 3 + 1] = bird.hinge.y + side * outX * sin + upY * cos
+    positions[vertex * 3] = side * (bird.hinge.x + spread * cos - upY * sin)
+    positions[vertex * 3 + 1] = bird.hinge.y + spread * sin + upY * cos
+    positions[vertex * 3 + 2] -= outward * FOLD_BACK * fold
   })
   return positions
 }

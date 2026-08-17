@@ -15,7 +15,11 @@ import {
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
 import { generateIsland, type IslandMesh } from '../generator/island'
 import { DEFAULT_PARAMS } from '../generator/params'
-import { placeOnIsland, type Placement } from '../generator/placement'
+import {
+  placeOnIsland,
+  type Placement,
+  type Vec3,
+} from '../generator/placement'
 import { scatterProps } from '../generator/props'
 import { buildWater } from '../generator/water'
 import { buildWaterfalls, type Waterfalls } from '../generator/waterfall'
@@ -73,6 +77,7 @@ export function startViewer() {
   let generated: IslandMesh
   let placements: Placement[]
   let waterfalls: Waterfalls | undefined
+  let perches: Vec3[]
   let terrainTime: number
   let placementTime: number
   // the island and whatever sits on it, bobbing and turning together. the
@@ -127,10 +132,13 @@ export function startViewer() {
       birdsLayer.avoid(generated, waterfalls)
       return
     }
-    // the island and its placements stay as they are. the grid has no props,
-    // and switching back to the single view rebuilds them anyway
+    // the island and its placements stay as they are, and so do the birds.
+    // the grid has no props, and switching back to the single view rebuilds
+    // them anyway
     if (property === 'treeDensity') {
-      if (!view.compare) rebuildProps()
+      if (view.compare) return
+      rebuildProps()
+      birdsLayer.perchOn(perches)
       return
     }
     // so a reload or a shared link comes back to the same seed. params stay
@@ -152,9 +160,9 @@ export function startViewer() {
       placementTime = performance.now() - islandDone
       replaceIslandGeometry(island, generated)
       rebuildWater()
-      resetBirds()
       zoneOverlay.update(placements)
       rebuildProps()
+      resetBirds()
       return
     }
     statsPanel.hide()
@@ -171,7 +179,13 @@ export function startViewer() {
   }
 
   function resetBirds() {
-    birdsLayer.reset(generated, view.seed, waterfalls, birdParams.birdCount)
+    birdsLayer.reset(
+      generated,
+      view.seed,
+      waterfalls,
+      birdParams.birdCount,
+      perches,
+    )
   }
 
   function rebuildProps() {
@@ -179,6 +193,7 @@ export function startViewer() {
     const started = performance.now()
     const propSet = scatterProps(generated, placements, view.seed, treeDensity)
     const propsTime = performance.now() - started
+    perches = propSet.perches
     propsLayer.update(propSet)
     statsPanel.show(generated, propSet, {
       terrain: terrainTime,
