@@ -105,6 +105,18 @@ export function createFlock(
   }
 }
 
+// how far out the rim reaches and how high the top gets
+export function aroundIsland({ positions, terrain }: IslandMesh) {
+  let radius = 0
+  for (let vertex = 0; vertex < terrain.rimVertexCount; vertex++) {
+    radius = Math.max(
+      radius,
+      Math.hypot(positions[vertex * 3], positions[vertex * 3 + 2]),
+    )
+  }
+  return { radius, height: Math.max(...terrain.heights) }
+}
+
 // the island measured slice by slice, ledges and tips and all, and the falls
 // as a line down their middles. a fall is a pair of vertices per row, the
 // same number of rows for each river's

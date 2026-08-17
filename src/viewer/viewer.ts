@@ -132,13 +132,13 @@ export function startViewer() {
       birdsLayer.avoid(generated, waterfalls)
       return
     }
-    // the island and its placements stay as they are. the grid has no props,
-    // and switching back to the single view rebuilds them anyway. the birds
-    // start again on the trees that are there now
+    // the island and its placements stay as they are, and so do the birds.
+    // the grid has no props, and switching back to the single view rebuilds
+    // them anyway
     if (property === 'treeDensity') {
       if (view.compare) return
       rebuildProps()
-      resetBirds()
+      birdsLayer.perchOn(perches)
       return
     }
     // so a reload or a shared link comes back to the same seed. params stay

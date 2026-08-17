@@ -199,20 +199,45 @@ function pickFreePerch({ takenBy }: Perching, rng: Rng) {
   return free.length === 0 ? -1 : free[rng.int(0, free.length - 1)]
 }
 
+// the trees changed under the birds. a tree that's still there keeps the
+// bird on it or coming in to it, a new one is a free perch, and a bird whose
+// tree went climbs back out, sat or halfway down to it
+export function movePerches(flock: Flock, perching: Perching, perches: Vec3[]) {
+  const moved = new Float32Array(perches.flatMap(({ x, y, z }) => [x, y, z]))
+  // the same tree's top comes out the same at any density
+  const spots = new Map<string, number>()
+  for (let perch = 0; perch < perches.length; perch++) {
+    spots.set(moved.subarray(perch * 3, perch * 3 + 3).join(), perch)
+  }
+  const takenBy = new Int32Array(perches.length).fill(-1)
+  const { perchOf } = perching
+  for (let bird = 0; bird < flock.count; bird++) {
+    const old = perchOf[bird]
+    if (old === -1) continue
+    const perch = spots.get(
+      perching.perches.subarray(old * 3, old * 3 + 3).join(),
+    )
+    if (perch === undefined) {
+      liftOff(flock, perching, bird)
+      continue
+    }
+    takenBy[perch] = bird
+    perchOf[bird] = perch
+  }
+  perching.perches = moved
+  perching.takenBy = takenBy
+}
+
 // a bird going on its own sometimes takes a few sat near it along, and
 // they head off its way
 function takeOff(flock: Flock, perching: Perching, bird: number, rng: Rng) {
   const { count, modes, positions } = flock
-  const { takenBy, perchOf, timers, leaders, headings } = perching
-  modes[bird] = MODES.takingOff
-  takenBy[perchOf[bird]] = -1
-  perchOf[bird] = -1
-  timers[bird] = CLIMB_TIME
+  const { leaders, headings, timers } = perching
   const leader = leaders[bird]
+  liftOff(flock, perching, bird)
   if (leader !== -1) {
     headings[bird] =
       headings[leader] + rng.range(-FOLLOW_SPREAD, FOLLOW_SPREAD)
-    leaders[bird] = -1
     return
   }
   for (let other = 0; other < count; other++) {
@@ -226,6 +251,14 @@ function takeOff(flock: Flock, perching: Perching, bird: number, rng: Rng) {
     leaders[other] = bird
     timers[other] = rng.range(FOLLOW_DELAY.min, FOLLOW_DELAY.max)
   }
+}
+
+function liftOff(flock: Flock, perching: Perching, bird: number) {
+  flock.modes[bird] = MODES.takingOff
+  perching.takenBy[perching.perchOf[bird]] = -1
+  perching.perchOf[bird] = -1
+  perching.timers[bird] = CLIMB_TIME
+  perching.leaders[bird] = -1
 }
 
 function settle(flock: Flock, perching: Perching, bird: number, perch: number) {

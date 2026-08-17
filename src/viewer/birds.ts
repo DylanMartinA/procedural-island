@@ -20,8 +20,9 @@ import type { Vec3 } from '../generator/placement'
 import { createRng, RNG_STREAMS, streamSeed } from '../generator/random'
 import type { Waterfalls } from '../generator/waterfall'
 import { createBirdSim, stepBirdSim, type BirdSim } from './birdSim'
-import { FLOCK_STEP, measureObstacles, MODES } from './flock'
+import { aroundIsland, FLOCK_STEP, measureObstacles, MODES } from './flock'
 import { createIslandMaterial, faceColoredGeometry } from './island'
+import { movePerches } from './perching'
 
 // steps the flock can catch up on in one frame. a longer gap, like the tab
 // being hidden, just slows the flock down for it
@@ -139,6 +140,10 @@ export function createBirdsLayer() {
     )
   }
 
+  function perchOn(perches: Vec3[]) {
+    movePerches(sim.flock, sim.perching, perches)
+  }
+
   const turn = new Euler(0, 0, 0, 'YXZ')
   const matrix = new Matrix4()
 
@@ -186,17 +191,5 @@ export function createBirdsLayer() {
     folds.needsUpdate = true
   }
 
-  return { group, reset, avoid, animate }
-}
-
-// how far out the rim reaches and how high the top gets
-function aroundIsland({ positions, terrain }: IslandMesh) {
-  let radius = 0
-  for (let vertex = 0; vertex < terrain.rimVertexCount; vertex++) {
-    radius = Math.max(
-      radius,
-      Math.hypot(positions[vertex * 3], positions[vertex * 3 + 2]),
-    )
-  }
-  return { radius, height: Math.max(...terrain.heights) }
+  return { group, reset, avoid, perchOn, animate }
 }

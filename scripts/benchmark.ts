@@ -11,6 +11,7 @@ import { createRng, RNG_STREAMS, streamSeed } from '../src/generator/random'
 import { buildWater } from '../src/generator/water'
 import { buildWaterfalls } from '../src/generator/waterfall'
 import {
+  aroundIsland,
   createFlock,
   MAX_BIRDS,
   measureObstacles,
@@ -105,20 +106,10 @@ function measureFlock() {
   const seed = 0
   const island = generateIsland(seed, DEFAULT_PARAMS)
   const waterfalls = buildWaterfalls(island, seed, 1)
-  let radius = 0
-  for (let vertex = 0; vertex < island.terrain.rimVertexCount; vertex++) {
-    radius = Math.max(
-      radius,
-      Math.hypot(
-        island.positions[vertex * 3],
-        island.positions[vertex * 3 + 2],
-      ),
-    )
-  }
   const flock = createFlock(
     createRng(streamSeed(seed, RNG_STREAMS.birds)),
     MAX_BIRDS,
-    { radius, height: Math.max(...island.terrain.heights) },
+    aroundIsland(island),
     measureObstacles(island, waterfalls, island.rivers.length),
   )
   for (let step = 0; step < FLOCK_STEPS; step++) stepFlock(flock)
