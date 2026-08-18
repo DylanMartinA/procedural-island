@@ -31,8 +31,9 @@ export type BirdSim = {
   rng: Rng
 }
 
-// population is how many birds the island has round it, give or take. they
-// start out there, and the rest of the flock's room starts out gone
+// population is how many birds the island has round it, give or take, as
+// far as its trees go. they start out there, and the rest of the flock's
+// room starts out gone
 export function createBirdSim(
   rng: Rng,
   population: number,
@@ -41,7 +42,7 @@ export function createBirdSim(
   perches: Vec3[],
 ): BirdSim {
   const flock = createFlock(rng, MAX_BIRDS, around, obstacles)
-  flock.modes.fill(MODES.gone, population)
+  flock.modes.fill(MODES.gone, Math.min(population, perches.length))
   return {
     flock,
     perching: createPerching(flock, perches, rng),

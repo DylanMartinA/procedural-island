@@ -171,7 +171,7 @@ export function createBirdsLayer() {
   // nobody's sent off or brought in on the spot, the comings and goings just
   // drift toward it
   function setPopulation(population: number) {
-    sim.arrivals.target = population
+    sim.arrivals.population = population
   }
 
   const turn = new Euler(0, 0, 0, 'YXZ')

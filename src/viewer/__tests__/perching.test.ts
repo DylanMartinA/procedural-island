@@ -62,10 +62,11 @@ function expectPerchesKept({ count, modes }: Flock, perching: Perching) {
 describe('createPerching', () => {
   it('starts half the birds sat right on perch points, each on its own', () => {
     for (const seed of [1, 2, 3]) {
-      const { sim } = birdsOn(seed, [1], 24, 0)
+      const { sim, perches } = birdsOn(seed, [1], 24, 0)
       const { flock, perching } = sim
       const perched = [...flock.modes].filter((mode) => mode === MODES.perched)
-      expect(perched).toHaveLength(12)
+      const there = Math.min(24, perches[0].length)
+      expect(perched).toHaveLength(Math.round(there / 2))
       for (let bird = 0; bird < flock.count; bird++) {
         if (flock.modes[bird] !== MODES.perched) continue
         const perch = perching.perchOf[bird]
@@ -78,13 +79,14 @@ describe('createPerching', () => {
     }
   })
 
-  it('starts no more birds perched than there are perches', () => {
+  it('starts no more birds than the island has trees for', () => {
     const { sim, perches } = birdsOn(4, [0.1], 40, 0)
-    const perched = [...sim.flock.modes].filter(
-      (mode) => mode === MODES.perched,
-    )
+    const { modes } = sim.flock
+    const there = [...modes].filter((mode) => mode !== MODES.gone)
+    const perched = there.filter((mode) => mode === MODES.perched)
     expect(perches[0].length).toBeLessThan(20)
-    expect(perched).toHaveLength(perches[0].length)
+    expect(there).toHaveLength(perches[0].length)
+    expect(perched).toHaveLength(Math.round(perches[0].length / 2))
   })
 })
 

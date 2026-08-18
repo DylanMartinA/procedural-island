@@ -10,6 +10,9 @@ export const MAX_POPULATION = 30
 // leave faster the more of them there are, with the square of it, so the
 // two match at the target and pull back toward it from either side
 const STAY = 120
+// an island holds no more birds than it has trees for, but even a bare one
+// is passed through by about this many
+const PASSING = 0.5
 // the chance a bird that's just arrived goes straight to a perch, if
 // there's one free, rather than flying round with the flock first
 const LAND_ON_ARRIVAL = 0.5
@@ -28,14 +31,18 @@ const FADE_TO = 150
 export type Arrivals = {
   // per bird, how much of it shows, from 0 to 1
   fades: Float32Array
-  // how many birds the island has round it, give or take
-  target: number
+  // how many birds the island would have round it, give or take, if it had
+  // the trees for them
+  population: number
 }
 
-export function createArrivals({ modes }: Flock, target: number): Arrivals {
+export function createArrivals(
+  { modes }: Flock,
+  population: number,
+): Arrivals {
   return {
     fades: Float32Array.from(modes, (mode) => (mode === MODES.gone ? 0 : 1)),
-    target,
+    population,
   }
 }
 
@@ -74,7 +81,9 @@ export function updateArrivals(
   rng: Rng,
 ) {
   const { count, modes, positions, velocities, home } = flock
-  const { fades, target } = arrivals
+  const { fades, population } = arrivals
+  const trees = perching.takenBy.length
+  const target = Math.min(population, Math.max(trees, PASSING))
   let flying = 0
   let staying = 0
   for (const mode of modes) {
