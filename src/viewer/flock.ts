@@ -36,7 +36,15 @@ const SLICE_HEIGHT = 0.5
 const LOOK_AHEAD = 0.3
 
 // what each bird is up to
-export const MODES = { flying: 0, perched: 1, takingOff: 2, landing: 3 }
+export const MODES = {
+  flying: 0,
+  perched: 1,
+  takingOff: 2,
+  landing: 3,
+  leaving: 4,
+  // away from the island altogether, not drawn or moved
+  gone: 5,
+}
 
 // what the flock flies round
 export type Obstacles = {
@@ -241,8 +249,8 @@ export function steerFlock(flock: Flock) {
   }
 }
 
-// every bird off its perch turned by its steering. only the flying ones have
-// to keep up their speed
+// every bird in the air turned by its steering. only the flying ones have to
+// keep up their speed
 export function moveFlock({
   count,
   positions,
@@ -251,7 +259,7 @@ export function moveFlock({
   modes,
 }: Flock) {
   for (let bird = 0; bird < count; bird++) {
-    if (modes[bird] === MODES.perched) continue
+    if (modes[bird] === MODES.perched || modes[bird] === MODES.gone) continue
     for (let axis = 0; axis < 3; axis++) {
       velocities[bird * 3 + axis] += steering[bird * 3 + axis] * FLOCK_STEP
     }
@@ -278,7 +286,7 @@ function steerHome({ positions, steering, home }: Flock, bird: number) {
 
 // out from the island's side at the bird's height, up off its top, and away
 // from any fall, each harder the closer the bird is about to get
-function steerClear(
+export function steerClear(
   { positions, velocities, steering, obstacles }: Flock,
   bird: number,
 ) {

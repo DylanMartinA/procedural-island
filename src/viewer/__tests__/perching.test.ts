@@ -176,12 +176,12 @@ describe('perching', () => {
     }
   })
 
-  it('keeps everyone flying with no trees to land in', () => {
+  it('keeps everyone in the air with no trees to land in', () => {
     const { sim } = birdsOn(6, [0], 24, 0)
     const { flock } = sim
     for (let step = 0; step < 3600; step++) {
       stepBirdSim(sim)
-      for (const mode of flock.modes) expect(mode).toBe(MODES.flying)
+      for (const mode of flock.modes) expect(holding(mode)).toBe(false)
     }
   })
 
