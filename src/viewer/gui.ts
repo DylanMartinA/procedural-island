@@ -1,7 +1,7 @@
 import GUI from 'lil-gui'
 import { PARAM_RANGES, type IslandParams } from '../generator/params'
 import { MAX_SEED } from '../generator/random'
-import { MAX_BIRDS } from './flock'
+import { MAX_POPULATION } from './arrivals'
 import { randomSeed } from './seed'
 
 type Field = [key: keyof IslandParams, label: string]
@@ -104,6 +104,6 @@ export function createPanel(
 
   const birds = gui.addFolder('birds')
   birds.add(view, 'birds').name('show birds')
-  birds.add(birdParams, 'birdCount', 0, MAX_BIRDS, 1).name('count')
+  birds.add(birdParams, 'birdCount', 0, MAX_POPULATION, 1).name('count')
   return gui
 }

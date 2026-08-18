@@ -8,6 +8,8 @@ import {
 } from './arrivals'
 import {
   createFlock,
+  MAX_BIRDS,
+  MODES,
   moveFlock,
   steerFlock,
   type Flock,
@@ -29,18 +31,21 @@ export type BirdSim = {
   rng: Rng
 }
 
+// population is how many birds the island has round it, give or take. they
+// start out there, and the rest of the flock's room starts out gone
 export function createBirdSim(
   rng: Rng,
-  count: number,
+  population: number,
   around: { radius: number; height: number },
   obstacles: Obstacles,
   perches: Vec3[],
 ): BirdSim {
-  const flock = createFlock(rng, count, around, obstacles)
+  const flock = createFlock(rng, MAX_BIRDS, around, obstacles)
+  flock.modes.fill(MODES.gone, population)
   return {
     flock,
     perching: createPerching(flock, perches, rng),
-    arrivals: createArrivals(flock),
+    arrivals: createArrivals(flock, population),
     rng,
   }
 }

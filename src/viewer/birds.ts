@@ -96,13 +96,13 @@ export function createBirdsLayer() {
   let birds: InstancedMesh | undefined
   let behind = 0
 
-  // like treeDensity and the water's flow, count is a hook for Elaris's
+  // like treeDensity and the water's flow, population is a hook for Elaris's
   // growth stages: an island could draw more birds as it grows
   function reset(
     island: IslandMesh,
     seed: number,
     waterfalls: Waterfalls | undefined,
-    count: number,
+    population: number,
     perches: Vec3[],
   ) {
     if (birds !== undefined) {
@@ -114,7 +114,7 @@ export function createBirdsLayer() {
     const bird = generateBird(rng)
     sim = createBirdSim(
       rng,
-      count,
+      population,
       aroundIsland(island),
       measureObstacles(island, waterfalls, island.rivers.length),
       perches,
@@ -166,6 +166,12 @@ export function createBirdsLayer() {
 
   function perchOn(perches: Vec3[]) {
     movePerches(sim.flock, sim.perching, perches)
+  }
+
+  // nobody's sent off or brought in on the spot, the comings and goings just
+  // drift toward it
+  function setPopulation(population: number) {
+    sim.arrivals.target = population
   }
 
   const turn = new Euler(0, 0, 0, 'YXZ')
@@ -222,5 +228,5 @@ export function createBirdsLayer() {
     fades.needsUpdate = true
   }
 
-  return { group, reset, avoid, perchOn, animate }
+  return { group, reset, avoid, perchOn, setPopulation, animate }
 }

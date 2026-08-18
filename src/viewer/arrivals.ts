@@ -2,10 +2,14 @@ import type { Rng } from '../generator/random'
 import { FLOCK_STEP, MODES, steerClear, type Flock } from './flock'
 import { joinFlock, type Perching } from './perching'
 
-// times a second each flying bird leaves, and each one that's gone comes
-// back, on average
-const LEAVE_RATE = 1 / 90
-const RETURN_RATE = 1 / 60
+// the most birds an island can be given, leaving the rest of the flock's
+// room for the ones on their way in or out
+export const MAX_POPULATION = 30
+// seconds a bird stays round the island on average, once the numbers have
+// settled at the target. birds arrive at the target's worth each stay, and
+// leave faster the more of them there are, with the square of it, so the
+// two match at the target and pull back toward it from either side
+const STAY = 120
 // the chance a bird that's just arrived goes straight to a perch, if
 // there's one free, rather than flying round with the flock first
 const LAND_ON_ARRIVAL = 0.5
@@ -24,10 +28,15 @@ const FADE_TO = 150
 export type Arrivals = {
   // per bird, how much of it shows, from 0 to 1
   fades: Float32Array
+  // how many birds the island has round it, give or take
+  target: number
 }
 
-export function createArrivals({ count }: Flock): Arrivals {
-  return { fades: new Float32Array(count).fill(1) }
+export function createArrivals({ modes }: Flock, target: number): Arrivals {
+  return {
+    fades: Float32Array.from(modes, (mode) => (mode === MODES.gone ? 0 : 1)),
+    target,
+  }
 }
 
 // leaving birds head straight out from the island's middle and climb a
@@ -54,10 +63,10 @@ export function steerArrivals(flock: Flock) {
   }
 }
 
-// now and then a flying bird sets off and one that's gone comes back, each
-// fading as it gets out past the fog or in from it. a leaving one goes once
-// it's out there, and an arriving one joins the flock or comes in to land
-// once it's in among it
+// now and then a bird that's gone comes back and a flying one sets off,
+// each fading as it gets in from the fog or out past it. an arriving one
+// joins the flock or comes in to land once it's in among it, and a leaving
+// one goes once it's out there
 export function updateArrivals(
   flock: Flock,
   perching: Perching,
@@ -65,25 +74,31 @@ export function updateArrivals(
   rng: Rng,
 ) {
   const { count, modes, positions, velocities, home } = flock
-  const { fades } = arrivals
+  const { fades, target } = arrivals
   let flying = 0
-  let gone = 0
+  let staying = 0
   for (const mode of modes) {
     if (mode === MODES.flying) flying++
-    if (mode === MODES.gone) gone++
+    if (mode !== MODES.gone && mode !== MODES.leaving) staying++
+    if (mode === MODES.arriving) staying--
   }
-  // one at a time, so the chance of any one going this step is the chance
-  // of one of them going
-  if (rng.next() < LEAVE_RATE * flying * FLOCK_STEP) {
+  // one at a time, so the chance of any one coming or going this step is
+  // the chance of one of them doing it
+  if (rng.next() < (target / STAY) * FLOCK_STEP) {
+    const bird = modes.indexOf(MODES.gone)
+    if (bird !== -1) arrive(flock, bird, rng)
+  }
+  const leaving =
+    target === 0 ? Infinity : (staying * staying) / (target * STAY)
+  // only a flying bird can set off, so one that's sat is left to take off
+  // first
+  if (flying > 0 && rng.next() < leaving * FLOCK_STEP) {
     let pick = rng.int(0, flying - 1)
     for (let bird = 0; bird < count; bird++) {
       if (modes[bird] !== MODES.flying || pick-- > 0) continue
       modes[bird] = MODES.leaving
       break
     }
-  }
-  if (rng.next() < RETURN_RATE * gone * FLOCK_STEP) {
-    arrive(flock, modes.indexOf(MODES.gone), rng)
   }
   for (let bird = 0; bird < count; bird++) {
     const mode = modes[bird]

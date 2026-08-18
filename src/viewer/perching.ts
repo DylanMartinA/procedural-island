@@ -56,7 +56,8 @@ export type Perching = {
   leaders: Int32Array
 }
 
-// some of the flock starts out sat on perches picked at random
+// some of the flock starts out sat on perches picked at random. the birds
+// that are there come first
 export function createPerching(
   flock: Flock,
   perches: Vec3[],
@@ -70,8 +71,10 @@ export function createPerching(
     timers: new Float32Array(flock.count),
     leaders: new Int32Array(flock.count).fill(-1),
   }
+  let active = 0
+  for (const mode of flock.modes) if (mode !== MODES.gone) active++
   const perched = Math.min(
-    Math.round(flock.count * START_PERCHED),
+    Math.round(active * START_PERCHED),
     perches.length,
   )
   // started part way through, so the first ones don't all wait out the
