@@ -163,8 +163,7 @@ export function updatePerching(flock: Flock, perching: Perching, rng: Rng) {
       if (timers[bird] <= 0) takeOff(flock, perching, bird, rng)
     } else if (mode === MODES.takingOff) {
       if (timers[bird] <= 0 && positions[bird * 3 + 1] >= home.low) {
-        modes[bird] = MODES.flying
-        timers[bird] = rng.range(FLIGHT_TIME.min, FLIGHT_TIME.max)
+        joinFlock(flock, perching, bird, rng)
       }
     } else if (mode === MODES.flying) {
       if (timers[bird] > 0) continue
@@ -226,6 +225,17 @@ export function movePerches(flock: Flock, perching: Perching, perches: Vec3[]) {
   }
   perching.perches = moved
   perching.takenBy = takenBy
+}
+
+// for a while, until it next looks for somewhere to land
+export function joinFlock(
+  flock: Flock,
+  perching: Perching,
+  bird: number,
+  rng: Rng,
+) {
+  flock.modes[bird] = MODES.flying
+  perching.timers[bird] = rng.range(FLIGHT_TIME.min, FLIGHT_TIME.max)
 }
 
 // a bird going on its own sometimes takes a few sat near it along, and

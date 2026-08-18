@@ -44,6 +44,7 @@ export const MODES = {
   leaving: 4,
   // away from the island altogether, not drawn or moved
   gone: 5,
+  arriving: 6,
 }
 
 // what the flock flies round

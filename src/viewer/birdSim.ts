@@ -51,5 +51,5 @@ export function stepBirdSim({ flock, perching, arrivals, rng }: BirdSim) {
   steerArrivals(flock)
   moveFlock(flock)
   updatePerching(flock, perching, rng)
-  updateArrivals(flock, arrivals, rng)
+  updateArrivals(flock, perching, arrivals, rng)
 }
