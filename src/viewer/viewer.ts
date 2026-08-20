@@ -71,7 +71,7 @@ export function startViewer() {
   const params = { ...DEFAULT_PARAMS }
   const propParams = { treeDensity: 1 }
   const waterParams = { flow: 1 }
-  const birdParams = { birdCount: 24 }
+  const birdParams = { birdCount: 12 }
   // kept from the last single view regenerate, which fills them in before
   // anything reads them, so the props can be rebuilt on their own
   let generated: IslandMesh
@@ -120,9 +120,8 @@ export function startViewer() {
       birdsLayer.group.visible = view.birds
       return
     }
-    // a new flock round the same island
     if (property === 'birdCount') {
-      if (!view.compare) resetBirds()
+      if (!view.compare) birdsLayer.setPopulation(birdParams.birdCount)
       return
     }
     // the island stays as it is, only its water gets rebuilt
@@ -270,7 +269,7 @@ export function startViewer() {
     single.position.y = bob
     single.rotation.y = spin
     waterLayer.animate(seconds)
-    birdsLayer.animate(seconds, elapsed)
+    birdsLayer.animate(seconds, elapsed, camera.position)
     // the grid bobs as one, and each island spins in its own cell
     grid.group.position.y = bob
     for (const gridIsland of grid.islands) gridIsland.rotation.y = spin

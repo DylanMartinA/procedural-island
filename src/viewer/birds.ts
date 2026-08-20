@@ -7,6 +7,7 @@ import {
   InstancedMesh,
   Matrix4,
   Vector2,
+  Vector3,
 } from 'three'
 import {
   FLAP_ANGLE,
@@ -27,6 +28,7 @@ import { movePerches } from './perching'
 // steps the flock can catch up on in one frame. a longer gap, like the tab
 // being hidden, just slows the flock down for it
 const MAX_STEPS_PER_FRAME = 5
+const HIDDEN = new Matrix4().makeScale(0, 0, 0)
 // radians a perched bird's beak tips up, and the most a flying one's tips up
 // or down
 const PERCHED_PITCH = 0.45
@@ -42,6 +44,8 @@ export function createBirdsLayer() {
   const time = { value: 0 }
   const hinge = { value: new Vector2() }
   const material = createIslandMaterial()
+  // so birds far out can fade into the haze
+  material.transparent = true
   // the same as poseBird, done on the gpu so every bird can share the one
   // mesh and still flap on its own phase
   material.onBeforeCompile = (shader) => {
@@ -54,12 +58,15 @@ export function createBirdsLayer() {
         attribute float wing;
         attribute float phase;
         attribute float fold;
+        attribute float fade;
         uniform float time;
-        uniform vec2 hinge;`,
+        uniform vec2 hinge;
+        varying float vFade;`,
       )
       .replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
+        vFade = fade;
         if (wing != 0.0) {
           float flapTurn = ${FLAP_ANGLE.toFixed(4)} * (1.0 - fold) *
             sin((time * ${FLAP_RATE.toFixed(4)} + phase) * 6.2831853);
@@ -72,19 +79,31 @@ export function createBirdsLayer() {
           transformed.z -= outward * ${FOLD_BACK.toFixed(4)} * fold;
         }`,
       )
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        `#include <common>
+        varying float vFade;`,
+      )
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        diffuseColor.a *= vFade;`,
+      )
   }
   let sim: BirdSim
   let folds: InstancedBufferAttribute
+  let fades: InstancedBufferAttribute
   let birds: InstancedMesh | undefined
   let behind = 0
 
-  // like treeDensity and the water's flow, count is a hook for Elaris's
+  // like treeDensity and the water's flow, population is a hook for Elaris's
   // growth stages: an island could draw more birds as it grows
   function reset(
     island: IslandMesh,
     seed: number,
     waterfalls: Waterfalls | undefined,
-    count: number,
+    population: number,
     perches: Vec3[],
   ) {
     if (birds !== undefined) {
@@ -96,7 +115,7 @@ export function createBirdsLayer() {
     const bird = generateBird(rng)
     sim = createBirdSim(
       rng,
-      count,
+      population,
       aroundIsland(island),
       measureObstacles(island, waterfalls, island.rivers.length),
       perches,
@@ -123,9 +142,15 @@ export function createBirdsLayer() {
     )
     folds.setUsage(DynamicDrawUsage)
     geometry.setAttribute('fold', folds)
+    fades = new InstancedBufferAttribute(sim.arrivals.fades, 1)
+    fades.setUsage(DynamicDrawUsage)
+    geometry.setAttribute('fade', fades)
     birds = new InstancedMesh(geometry, material, flock.count)
     // the bounds are one bird's at the origin, nowhere near the flock
     birds.frustumCulled = false
+    // ahead of the water and falls, which are see through too. a bird behind
+    // a fall then shows through it, and one in front hides what's behind
+    birds.renderOrder = -1
     group.add(birds)
     behind = 0
   }
@@ -144,11 +169,23 @@ export function createBirdsLayer() {
     movePerches(sim.flock, sim.perching, perches)
   }
 
+  // nobody's sent off or brought in on the spot, the comings and goings just
+  // drift toward it
+  function setPopulation(population: number) {
+    sim.arrivals.population = population
+  }
+
+  const eye = new Vector3()
   const turn = new Euler(0, 0, 0, 'YXZ')
   const matrix = new Matrix4()
 
-  function animate(seconds: number, elapsed: number) {
+  function animate(seconds: number, elapsed: number, camera: Vector3) {
     if (birds === undefined) return
+    // the island turns and bobs under the camera, so it's somewhere new in
+    // the flock's space every frame
+    group.updateWorldMatrix(true, false)
+    group.worldToLocal(eye.copy(camera))
+    sim.arrivals.viewer = { x: eye.x, y: eye.y, z: eye.z }
     behind = Math.min(behind + elapsed, MAX_STEPS_PER_FRAME * FLOCK_STEP)
     while (behind >= FLOCK_STEP) {
       stepBirdSim(sim)
@@ -158,6 +195,10 @@ export function createBirdsLayer() {
     const { count, positions, velocities, modes } = sim.flock
     const folding = FOLD_RATE * elapsed
     for (let bird = 0; bird < count; bird++) {
+      if (modes[bird] === MODES.gone) {
+        birds.setMatrixAt(bird, HIDDEN)
+        continue
+      }
       const perched = modes[bird] === MODES.perched
       const fold = folds.array[bird] + (perched ? folding : -folding)
       folds.array[bird] = Math.min(Math.max(fold, 0), 1)
@@ -173,9 +214,11 @@ export function createBirdsLayer() {
         const y = velocities[bird * 3 + 1]
         const z = velocities[bird * 3 + 2]
         const pitch = Math.atan2(y, Math.hypot(x, z))
+        const slow =
+          modes[bird] === MODES.takingOff || modes[bird] === MODES.landing
         turn.set(
           -Math.min(Math.max(pitch, -MOST_PITCH), MOST_PITCH),
-          modes[bird] === MODES.flying ? Math.atan2(x, z) : heading,
+          slow ? heading : Math.atan2(x, z),
           0,
         )
       }
@@ -189,7 +232,8 @@ export function createBirdsLayer() {
     }
     birds.instanceMatrix.needsUpdate = true
     folds.needsUpdate = true
+    fades.needsUpdate = true
   }
 
-  return { group, reset, avoid, perchOn, animate }
+  return { group, reset, avoid, perchOn, setPopulation, animate }
 }

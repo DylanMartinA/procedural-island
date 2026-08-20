@@ -62,10 +62,11 @@ function expectPerchesKept({ count, modes }: Flock, perching: Perching) {
 describe('createPerching', () => {
   it('starts half the birds sat right on perch points, each on its own', () => {
     for (const seed of [1, 2, 3]) {
-      const { sim } = birdsOn(seed, [1], 24, 0)
+      const { sim, perches } = birdsOn(seed, [1], 24, 0)
       const { flock, perching } = sim
       const perched = [...flock.modes].filter((mode) => mode === MODES.perched)
-      expect(perched).toHaveLength(12)
+      const there = Math.min(24, perches[0].length)
+      expect(perched).toHaveLength(Math.round(there / 2))
       for (let bird = 0; bird < flock.count; bird++) {
         if (flock.modes[bird] !== MODES.perched) continue
         const perch = perching.perchOf[bird]
@@ -78,13 +79,16 @@ describe('createPerching', () => {
     }
   })
 
-  it('starts no more birds perched than there are perches', () => {
+  it('starts no more birds than the island has trees for', () => {
     const { sim, perches } = birdsOn(4, [0.1], 40, 0)
-    const perched = [...sim.flock.modes].filter(
-      (mode) => mode === MODES.perched,
+    const { modes } = sim.flock
+    const there = [...modes].filter(
+      (mode) => mode !== MODES.gone && mode !== MODES.arriving,
     )
+    const perched = there.filter((mode) => mode === MODES.perched)
     expect(perches[0].length).toBeLessThan(20)
-    expect(perched).toHaveLength(perches[0].length)
+    expect(there).toHaveLength(perches[0].length)
+    expect(perched).toHaveLength(Math.round(perches[0].length / 2))
   })
 })
 
@@ -176,20 +180,20 @@ describe('perching', () => {
     }
   })
 
-  it('keeps everyone flying with no trees to land in', () => {
+  it('keeps everyone in the air with no trees to land in', () => {
     const { sim } = birdsOn(6, [0], 24, 0)
     const { flock } = sim
     for (let step = 0; step < 3600; step++) {
       stepBirdSim(sim)
-      for (const mode of flock.modes) expect(mode).toBe(MODES.flying)
+      for (const mode of flock.modes) expect(holding(mode)).toBe(false)
     }
   })
 
   it('never has two birds on, or headed for, the same perch', () => {
     for (const seed of [1, 2, 3]) {
-      // more birds than trees, so they're all after the same few perches
-      const { sim, perches } = birdsOn(seed, [0.3], 40, 0)
-      expect(perches[0].length).toBeLessThan(20)
+      // as many birds as there are trees, so they're after the same perches
+      const { sim, perches } = birdsOn(seed, [1], 80, 0)
+      expect(perches[0].length).toBeLessThan(80)
       let landed = 0
       for (let step = 0; step < 3600; step++) {
         const modes = Uint8Array.from(sim.flock.modes)
@@ -199,7 +203,7 @@ describe('perching', () => {
           if (modes[bird] === MODES.landing && mode === MODES.perched) landed++
         })
       }
-      expect(landed, `seed ${seed}`).toBeGreaterThan(5)
+      expect(landed, `seed ${seed}`).toBeGreaterThan(10)
     }
   })
 })
