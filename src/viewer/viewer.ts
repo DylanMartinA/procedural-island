@@ -269,7 +269,7 @@ export function startViewer() {
     single.position.y = bob
     single.rotation.y = spin
     waterLayer.animate(seconds)
-    birdsLayer.animate(seconds, elapsed)
+    birdsLayer.animate(seconds, elapsed, camera.position)
     // the grid bobs as one, and each island spins in its own cell
     grid.group.position.y = bob
     for (const gridIsland of grid.islands) gridIsland.rotation.y = spin

@@ -22,11 +22,13 @@ const LAND_ON_ARRIVAL = 0.5
 const TRAVEL_SPEED = 2.5
 const TRAVEL_CLIMB = 0.3
 const TRAVEL_PULL = 1.5
-// world units out from the island's middle a traveling bird starts to fade,
-// and has gone by. about where the viewer's fog has hidden half of one and
-// then most of it, from the starting camera
-const FADE_FROM = 100
-const FADE_TO = 150
+// world units from the camera a traveling bird starts to fade, and has gone
+// by. through the viewer's fog a bird that far off shows about a pixel
+// across, then a third of one, so birds come and go out of sight however far
+// the camera's pulled back. measured from the island's middle instead, they
+// faded in plain view once it was zoomed out
+const FADE_FROM = 150
+const FADE_TO = 200
 
 export type Arrivals = {
   // per bird, how much of it shows, from 0 to 1
@@ -34,16 +36,34 @@ export type Arrivals = {
   // how many birds the island would have round it, give or take, if it had
   // the trees for them
   population: number
+  // where the camera is, in the flock's own space. the island's middle until
+  // the viewer says otherwise
+  viewer: { x: number; y: number; z: number }
 }
 
+// with as many birds already on their way in as there would be at the
+// target's rate of arrivals, spread along the way, so the island doesn't
+// thin out waiting for the first of them to get there
 export function createArrivals(
-  { modes }: Flock,
+  flock: Flock,
+  perching: Perching,
   population: number,
+  rng: Rng,
 ): Arrivals {
-  return {
+  const { modes, home } = flock
+  const arrivals = {
     fades: Float32Array.from(modes, (mode) => (mode === MODES.gone ? 0 : 1)),
     population,
+    viewer: { x: 0, y: 0, z: 0 },
   }
+  const target = targetOf(arrivals, perching)
+  const coming = (target / STAY) * ((FADE_TO - home.outer) / TRAVEL_SPEED)
+  for (let sent = 0; sent < Math.round(coming); sent++) {
+    const bird = modes.indexOf(MODES.gone)
+    if (bird === -1) break
+    arrive(flock, bird, rng.range(home.outer, FADE_TO), rng)
+  }
+  return arrivals
 }
 
 // leaving birds head straight out from the island's middle and climb a
@@ -81,9 +101,8 @@ export function updateArrivals(
   rng: Rng,
 ) {
   const { count, modes, positions, velocities, home } = flock
-  const { fades, population } = arrivals
-  const trees = perching.takenBy.length
-  const target = Math.min(population, Math.max(trees, PASSING))
+  const { fades, viewer } = arrivals
+  const target = targetOf(arrivals, perching)
   let flying = 0
   let staying = 0
   for (const mode of modes) {
@@ -95,7 +114,10 @@ export function updateArrivals(
   // the chance of one of them doing it
   if (rng.next() < (target / STAY) * FLOCK_STEP) {
     const bird = modes.indexOf(MODES.gone)
-    if (bird !== -1) arrive(flock, bird, rng)
+    // that far out past the camera is at least that far from it, whichever
+    // way
+    const out = FADE_TO + Math.hypot(viewer.x, viewer.y, viewer.z)
+    if (bird !== -1) arrive(flock, bird, out, rng)
   }
   const leaving =
     target === 0 ? Infinity : (staying * staying) / (target * STAY)
@@ -112,9 +134,14 @@ export function updateArrivals(
   for (let bird = 0; bird < count; bird++) {
     const mode = modes[bird]
     if (mode !== MODES.leaving && mode !== MODES.arriving) continue
+    const seen = Math.hypot(
+      positions[bird * 3] - viewer.x,
+      positions[bird * 3 + 1] - viewer.y,
+      positions[bird * 3 + 2] - viewer.z,
+    )
+    fades[bird] = 1 - smoothstep(FADE_FROM, FADE_TO, seen)
     const out = Math.hypot(positions[bird * 3], positions[bird * 3 + 2])
-    fades[bird] = 1 - smoothstep(FADE_FROM, FADE_TO, out)
-    if (mode === MODES.leaving && out >= FADE_TO) {
+    if (mode === MODES.leaving && seen >= FADE_TO) {
       modes[bird] = MODES.gone
       fades[bird] = 0
       velocities.fill(0, bird * 3, bird * 3 + 3)
@@ -125,13 +152,18 @@ export function updateArrivals(
   }
 }
 
-// from somewhere out past the fog, at the flock's heights, heading in
-function arrive(flock: Flock, bird: number, rng: Rng) {
+function targetOf({ population }: Arrivals, { takenBy }: Perching) {
+  return Math.min(population, Math.max(takenBy.length, PASSING))
+}
+
+// out from the island's middle in some direction, at the flock's heights,
+// heading in
+function arrive(flock: Flock, bird: number, out: number, rng: Rng) {
   const { positions, velocities, modes, home } = flock
   const angle = rng.range(0, Math.PI * 2)
-  positions[bird * 3] = Math.cos(angle) * FADE_TO
+  positions[bird * 3] = Math.cos(angle) * out
   positions[bird * 3 + 1] = rng.range(home.low, home.high)
-  positions[bird * 3 + 2] = Math.sin(angle) * FADE_TO
+  positions[bird * 3 + 2] = Math.sin(angle) * out
   velocities[bird * 3] = -Math.cos(angle) * TRAVEL_SPEED
   velocities[bird * 3 + 1] = 0
   velocities[bird * 3 + 2] = -Math.sin(angle) * TRAVEL_SPEED

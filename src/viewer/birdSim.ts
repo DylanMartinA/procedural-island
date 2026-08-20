@@ -43,10 +43,11 @@ export function createBirdSim(
 ): BirdSim {
   const flock = createFlock(rng, MAX_BIRDS, around, obstacles)
   flock.modes.fill(MODES.gone, Math.min(population, perches.length))
+  const perching = createPerching(flock, perches, rng)
   return {
     flock,
-    perching: createPerching(flock, perches, rng),
-    arrivals: createArrivals(flock, population),
+    perching,
+    arrivals: createArrivals(flock, perching, population, rng),
     rng,
   }
 }

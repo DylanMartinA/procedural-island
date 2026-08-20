@@ -82,7 +82,9 @@ describe('createPerching', () => {
   it('starts no more birds than the island has trees for', () => {
     const { sim, perches } = birdsOn(4, [0.1], 40, 0)
     const { modes } = sim.flock
-    const there = [...modes].filter((mode) => mode !== MODES.gone)
+    const there = [...modes].filter(
+      (mode) => mode !== MODES.gone && mode !== MODES.arriving,
+    )
     const perched = there.filter((mode) => mode === MODES.perched)
     expect(perches[0].length).toBeLessThan(20)
     expect(there).toHaveLength(perches[0].length)
@@ -189,9 +191,9 @@ describe('perching', () => {
 
   it('never has two birds on, or headed for, the same perch', () => {
     for (const seed of [1, 2, 3]) {
-      // more birds than trees, so they're all after the same few perches
-      const { sim, perches } = birdsOn(seed, [0.3], 40, 0)
-      expect(perches[0].length).toBeLessThan(20)
+      // as many birds as there are trees, so they're after the same perches
+      const { sim, perches } = birdsOn(seed, [1], 80, 0)
+      expect(perches[0].length).toBeLessThan(80)
       let landed = 0
       for (let step = 0; step < 3600; step++) {
         const modes = Uint8Array.from(sim.flock.modes)
@@ -201,7 +203,7 @@ describe('perching', () => {
           if (modes[bird] === MODES.landing && mode === MODES.perched) landed++
         })
       }
-      expect(landed, `seed ${seed}`).toBeGreaterThan(5)
+      expect(landed, `seed ${seed}`).toBeGreaterThan(10)
     }
   })
 })

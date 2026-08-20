@@ -7,6 +7,7 @@ import {
   InstancedMesh,
   Matrix4,
   Vector2,
+  Vector3,
 } from 'three'
 import {
   FLAP_ANGLE,
@@ -174,11 +175,17 @@ export function createBirdsLayer() {
     sim.arrivals.population = population
   }
 
+  const eye = new Vector3()
   const turn = new Euler(0, 0, 0, 'YXZ')
   const matrix = new Matrix4()
 
-  function animate(seconds: number, elapsed: number) {
+  function animate(seconds: number, elapsed: number, camera: Vector3) {
     if (birds === undefined) return
+    // the island turns and bobs under the camera, so it's somewhere new in
+    // the flock's space every frame
+    group.updateWorldMatrix(true, false)
+    group.worldToLocal(eye.copy(camera))
+    sim.arrivals.viewer = { x: eye.x, y: eye.y, z: eye.z }
     behind = Math.min(behind + elapsed, MAX_STEPS_PER_FRAME * FLOCK_STEP)
     while (behind >= FLOCK_STEP) {
       stepBirdSim(sim)
