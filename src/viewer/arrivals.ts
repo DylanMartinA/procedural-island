@@ -27,8 +27,8 @@ const TRAVEL_PULL = 1.5
 // across, then a third of one, so birds come and go out of sight however far
 // the camera's pulled back. measured from the island's middle instead, they
 // faded in plain view once it was zoomed out
-const FADE_FROM = 150
-const FADE_TO = 200
+export const FADE_FROM = 150
+export const FADE_TO = 200
 
 export type Arrivals = {
   // per bird, how much of it shows, from 0 to 1
