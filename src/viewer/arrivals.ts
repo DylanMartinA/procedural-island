@@ -24,12 +24,12 @@ const TRAVEL_SPEED = 2.5
 const TRAVEL_CLIMB = 0.3
 const TRAVEL_PULL = 1.5
 // world units from the camera a traveling bird starts to fade, and has gone
-// by. through the viewer's fog a bird that far off shows about a pixel
-// across, then a third of one, so birds come and go out of sight however far
-// the camera's pulled back. measured from the island's middle instead, they
-// faded in plain view once it was zoomed out
-export const FADE_FROM = 150
-export const FADE_TO = 200
+// by, about a third and then 60% of the way into the viewer's fog. at 150
+// and 200, where the fog had all but hidden them, they flew a long way out
+// before they went. measured from the island's middle instead, they faded in
+// plain view once it was zoomed out
+export const FADE_FROM = 80
+export const FADE_TO = 120
 
 export type Arrivals = {
   // per bird, how much of it shows, from 0 to 1
@@ -98,7 +98,7 @@ export function steerArrivals(flock: Flock) {
 }
 
 // now and then a bird that's gone comes back and a flying one sets off,
-// each fading as it gets in from the fog or out past it. an arriving one
+// each fading as it comes in from a way off or gets out there. an arriving one
 // joins the flock or comes in to land once it's in among it, and a leaving
 // one goes once it's out there
 export function updateArrivals(
@@ -110,6 +110,15 @@ export function updateArrivals(
   const { count, modes, positions, velocities, home } = flock
   const { fades, activity, viewer } = arrivals
   const target = targetOf(arrivals, perching)
+  // with the camera pulled back far enough that the flock's out there itself,
+  // the fade moves out past the far side of it, or birds would fade while
+  // still round the island
+  const viewerDistance = Math.hypot(viewer.x, viewer.y, viewer.z)
+  const fadeFrom = Math.max(
+    FADE_FROM,
+    viewerDistance + Math.hypot(home.outer, home.high),
+  )
+  const fadeTo = fadeFrom + FADE_TO - FADE_FROM
   let flying = 0
   let staying = 0
   for (const mode of modes) {
@@ -123,8 +132,7 @@ export function updateArrivals(
     const bird = modes.indexOf(MODES.gone)
     // that far out past the camera is at least that far from it, whichever
     // way
-    const out = FADE_TO + Math.hypot(viewer.x, viewer.y, viewer.z)
-    if (bird !== -1) arrive(flock, bird, out, rng)
+    if (bird !== -1) arrive(flock, bird, fadeTo + viewerDistance, rng)
   }
   const leaving =
     target === 0 ? Infinity : (staying * staying * activity) / (target * STAY)
@@ -146,13 +154,16 @@ export function updateArrivals(
       positions[bird * 3 + 1] - viewer.y,
       positions[bird * 3 + 2] - viewer.z,
     )
-    fades[bird] = 1 - smoothstep(FADE_FROM, FADE_TO, seen)
+    fades[bird] = 1 - smoothstep(fadeFrom, fadeTo, seen)
     const out = Math.hypot(positions[bird * 3], positions[bird * 3 + 2])
-    if (mode === MODES.leaving && seen >= FADE_TO) {
+    if (mode === MODES.leaving && seen >= fadeTo) {
       modes[bird] = MODES.gone
       fades[bird] = 0
       velocities.fill(0, bird * 3, bird * 3 + 3)
     } else if (mode === MODES.arriving && out <= home.outer) {
+      // 1 by now anyway unless it's been pushed up over the flock's heights,
+      // and it isn't worked out again till the bird leaves
+      fades[bird] = 1
       joinFlock(flock, perching, bird, rng)
       if (rng.next() < LAND_ON_ARRIVAL) perching.timers[bird] = 0
     }

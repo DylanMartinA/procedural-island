@@ -56,7 +56,7 @@ function stepWatching(sim: BirdSim) {
 }
 
 describe('departures', () => {
-  it('fades a leaving bird out past the fog before it goes', () => {
+  it('fades a leaving bird out a way off before it goes', () => {
     let gone = 0
     for (const seed of [1, 2]) {
       const { sim } = birdsOn(seed, 20)
@@ -82,7 +82,7 @@ describe('departures', () => {
 })
 
 describe('arrivals', () => {
-  it('brings birds in from out past the fog, wherever the camera is, fading in on the way', () => {
+  it('brings birds in from a way off, wherever the camera is, fading in on the way', () => {
     let arrived = 0
     for (const [seed, camera] of [
       [1, CAMERA],
@@ -127,6 +127,35 @@ describe('arrivals', () => {
       }
     }
     expect(joined.size).toBeGreaterThan(5)
+  })
+})
+
+describe('fading', () => {
+  it('keeps birds round the island all there, however far back the camera is', () => {
+    let left = 0
+    for (const [seed, camera] of [
+      [1, CAMERA],
+      [2, { x: 0, y: 40, z: 90 }],
+      [3, { x: -120, y: 60, z: 80 }],
+    ] as const) {
+      const { sim } = birdsOn(seed, 20)
+      const { flock, arrivals } = sim
+      arrivals.viewer = { ...camera }
+      for (let step = 0; step < 60 * 240; step++) {
+        const before = stepWatching(sim)
+        for (let bird = 0; bird < flock.count; bird++) {
+          const mode = flock.modes[bird]
+          if (mode === MODES.gone || mode === MODES.arriving) continue
+          if (mode !== MODES.leaving) {
+            expect(arrivals.fades[bird]).toBe(1)
+          } else if (before.modes[bird] !== MODES.leaving) {
+            left++
+            expect(arrivals.fades[bird]).toBeGreaterThan(0.95)
+          }
+        }
+      }
+    }
+    expect(left).toBeGreaterThan(5)
   })
 })
 
