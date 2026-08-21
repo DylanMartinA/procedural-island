@@ -18,6 +18,7 @@ function birdsOn(seed: number, densities: number[], count = 40, steps = 600) {
   const sim = createBirdSim(
     createRng(seed),
     count,
+    1,
     aroundIsland(island),
     measureObstacles(island, undefined, 0),
     perches[0],

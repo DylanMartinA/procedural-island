@@ -8,15 +8,11 @@ import { aroundIsland, measureObstacles } from '../flock'
 
 function run(seed: number, steps: number) {
   const island = generateIsland(seed)
-  const { perches } = scatterProps(
-    island,
-    placeOnIsland(island, seed),
-    seed,
-    1,
-  )
+  const { perches } = scatterProps(island, placeOnIsland(island, seed), seed, 1)
   const sim = createBirdSim(
     createRng(seed),
     24,
+    1,
     aroundIsland(island),
     measureObstacles(island, undefined, 0),
     perches,

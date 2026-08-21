@@ -21,6 +21,7 @@ function birdsOn(seed: number, population: number, treeDensity = 1) {
   const sim = createBirdSim(
     createRng(seed),
     population,
+    1,
     aroundIsland(island),
     measureObstacles(island, undefined, 0),
     perches,
@@ -129,6 +130,27 @@ describe('arrivals', () => {
   })
 })
 
+describe('activity', () => {
+  it('has birds come and go more often with more of it, and not at all with none', () => {
+    const comings = [0, 1, 2].map((activity) => {
+      const { sim } = birdsOn(2, 20)
+      sim.arrivals.activity = activity
+      let moves = 0
+      for (let step = 0; step < 60 * 300; step++) {
+        const before = stepWatching(sim)
+        sim.flock.modes.forEach((mode, bird) => {
+          const was = before.modes[bird]
+          if (was === MODES.gone && mode === MODES.arriving) moves++
+          if (was !== MODES.leaving && mode === MODES.leaving) moves++
+        })
+      }
+      return moves
+    })
+    expect(comings[0]).toBe(0)
+    expect(comings[2]).toBeGreaterThan(comings[1] * 1.5)
+  })
+})
+
 describe('population', () => {
   it('keeps the count drifting round the target', () => {
     for (const seed of [1, 4]) {
@@ -139,7 +161,8 @@ describe('population', () => {
         stepBirdSim(sim)
         if (step % 600 === 0) counts.push(present(sim))
       }
-      const mean = counts.reduce((total, count) => total + count) / counts.length
+      const mean =
+        counts.reduce((total, count) => total + count) / counts.length
       expect(mean, `seed ${seed}`).toBeGreaterThan(10)
       expect(mean, `seed ${seed}`).toBeLessThan(14)
       expect(Math.min(...counts), `seed ${seed}`).toBeGreaterThan(4)
@@ -169,7 +192,8 @@ describe('population', () => {
         stepBirdSim(sim)
         if (step % 600 === 0) counts.push(present(sim))
       }
-      const mean = counts.reduce((total, count) => total + count) / counts.length
+      const mean =
+        counts.reduce((total, count) => total + count) / counts.length
       expect(mean, `seed ${seed}`).toBeLessThan(trees + 1.5)
       expect(mean, `seed ${seed}`).toBeGreaterThan(trees / 2)
     }

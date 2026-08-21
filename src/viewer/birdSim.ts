@@ -33,10 +33,11 @@ export type BirdSim = {
 
 // population is how many birds the island has round it, give or take, as
 // far as its trees go. they start out there, and the rest of the flock's
-// room starts out gone
+// room starts out gone. activity is how often they come and go, 1 as usual
 export function createBirdSim(
   rng: Rng,
   population: number,
+  activity: number,
   around: { radius: number; height: number },
   obstacles: Obstacles,
   perches: Vec3[],
@@ -47,7 +48,7 @@ export function createBirdSim(
   return {
     flock,
     perching,
-    arrivals: createArrivals(flock, perching, population, rng),
+    arrivals: createArrivals(flock, perching, population, activity, rng),
     rng,
   }
 }

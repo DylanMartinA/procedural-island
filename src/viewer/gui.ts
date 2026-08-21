@@ -65,7 +65,7 @@ export function createPanel(
   params: IslandParams,
   propParams: { treeDensity: number },
   waterParams: { flow: number },
-  birdParams: { birdCount: number },
+  birdParams: { population: number; activity: number },
 ) {
   const gui = new GUI({ title: 'island' })
 
@@ -104,6 +104,8 @@ export function createPanel(
 
   const birds = gui.addFolder('birds')
   birds.add(view, 'birds').name('show birds')
-  birds.add(birdParams, 'birdCount', 0, MAX_POPULATION, 1).name('count')
+  // the population is a hook for Elaris's growth stages
+  birds.add(birdParams, 'population', 0, MAX_POPULATION, 1)
+  birds.add(birdParams, 'activity', 0, 2)
   return gui
 }

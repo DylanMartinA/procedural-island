@@ -71,7 +71,7 @@ export function startViewer() {
   const params = { ...DEFAULT_PARAMS }
   const propParams = { treeDensity: 1 }
   const waterParams = { flow: 1 }
-  const birdParams = { birdCount: 12 }
+  const birdParams = { population: 12, activity: 1 }
   // kept from the last single view regenerate, which fills them in before
   // anything reads them, so the props can be rebuilt on their own
   let generated: IslandMesh
@@ -120,8 +120,12 @@ export function startViewer() {
       birdsLayer.group.visible = view.birds
       return
     }
-    if (property === 'birdCount') {
-      if (!view.compare) birdsLayer.setPopulation(birdParams.birdCount)
+    if (property === 'population') {
+      if (!view.compare) birdsLayer.setPopulation(birdParams.population)
+      return
+    }
+    if (property === 'activity') {
+      if (!view.compare) birdsLayer.setActivity(birdParams.activity)
       return
     }
     // the island stays as it is, only its water gets rebuilt
@@ -178,13 +182,7 @@ export function startViewer() {
   }
 
   function resetBirds() {
-    birdsLayer.reset(
-      generated,
-      view.seed,
-      waterfalls,
-      birdParams.birdCount,
-      perches,
-    )
+    birdsLayer.reset(generated, view.seed, waterfalls, birdParams, perches)
   }
 
   function rebuildProps() {

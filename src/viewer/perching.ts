@@ -73,10 +73,7 @@ export function createPerching(
   }
   let active = 0
   for (const mode of flock.modes) if (mode !== MODES.gone) active++
-  const perched = Math.min(
-    Math.round(active * START_PERCHED),
-    perches.length,
-  )
+  const perched = Math.min(Math.round(active * START_PERCHED), perches.length)
   // started part way through, so the first ones don't all wait out the
   // shortest sit or flight
   for (let bird = 0; bird < flock.count; bird++) {
@@ -132,8 +129,7 @@ function steerLanding(
   const perchY = perching.perches[perch * 3 + 1]
   const perchZ = perching.perches[perch * 3 + 2]
   const across = Math.hypot(perchX - x, perchZ - z)
-  const aimY =
-    perchY + Math.min(across * GLIDE, Math.max(home.low - perchY, 0))
+  const aimY = perchY + Math.min(across * GLIDE, Math.max(home.low - perchY, 0))
   const toAim = Math.max(Math.hypot(perchX - x, aimY - y, perchZ - z), 1e-9)
   const left = Math.hypot(perchX - x, perchY - y, perchZ - z)
   const speed = Math.min(Math.max(left * SLOWING, TOUCHDOWN_SPEED), LAND_SPEED)
@@ -249,8 +245,7 @@ function takeOff(flock: Flock, perching: Perching, bird: number, rng: Rng) {
   const leader = leaders[bird]
   liftOff(flock, perching, bird)
   if (leader !== -1) {
-    headings[bird] =
-      headings[leader] + rng.range(-FOLLOW_SPREAD, FOLLOW_SPREAD)
+    headings[bird] = headings[leader] + rng.range(-FOLLOW_SPREAD, FOLLOW_SPREAD)
     return
   }
   for (let other = 0; other < count; other++) {
