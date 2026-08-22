@@ -6,8 +6,6 @@ export type FbmSettings = {
   lacunarity: number
 }
 
-// layers the same noise at rising frequencies, each octave finer and fainter
-// than the last
 export function createFbm(
   noise: (x: number, y: number) => number,
   settings: FbmSettings,
@@ -23,8 +21,7 @@ export function createFbm(
       amplitude *= settings.persistence
       frequency *= settings.lacunarity
     }
-    // an average weighted by amplitude, so it stays inside the noise's own
-    // range however many octaves get stacked
+    // a weighted average, so it stays in the noise's range at any octave count
     return sum / totalAmplitude
   }
 }

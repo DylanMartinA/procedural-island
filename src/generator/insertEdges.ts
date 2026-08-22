@@ -1,12 +1,7 @@
 import type { Point2 } from './footprint'
 import { turn, type Triangle } from './triangulate'
 
-// flips edges until every one of the given edges is in the triangulation.
-// for each missing edge, the edges crossing it get flipped one at a time, and
-// any flip that still crosses goes back in the queue. a crossing edge whose
-// two triangles make a dent rather than a convex quad can't be flipped yet,
-// so it waits its turn. the edges given can't cross each other or run
-// through a point
+// the edges given can't cross each other or run through a point
 export function insertEdges(
   points: Point2[],
   triangles: Triangle[],
@@ -14,8 +9,7 @@ export function insertEdges(
 ) {
   const result = triangles.map((triangle): Triangle => [...triangle])
   const vertexCount = points.length
-  // each directed edge belongs to exactly one triangle, the one it goes
-  // counter-clockwise round. its twin going the other way is the neighbor
+  // each directed edge belongs to the triangle it goes counter-clockwise round
   const owners = new Map<number, number>()
   function key(from: number, to: number) {
     return from * vertexCount + to

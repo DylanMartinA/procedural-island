@@ -21,8 +21,7 @@ const DOT_SIZE = 0.25
 // up off the ground, or the slope cuts through the lower half of each dot
 const LIFT = 0.05
 
-// a dot on every placement in its zone's color, for checking the zones
-// against the terrain under them
+// for checking the zones against the terrain under them
 export function createZoneOverlay() {
   const material = new PointsMaterial({ size: DOT_SIZE, vertexColors: true })
   const points = new Points(new BufferGeometry(), material)
@@ -33,8 +32,7 @@ export function createZoneOverlay() {
     const color = new Color()
     placements.forEach(({ position, zone }, index) => {
       positions.set([position.x, position.y + LIFT, position.z], index * 3)
-      // set converts the hex from srgb, so these come out linear like three
-      // expects vertex colors to be
+      // set converts the hex from srgb, so these come out linear for three
       color.set(ZONE_COLORS[zone]).toArray(colors, index * 3)
     })
     points.geometry.dispose()

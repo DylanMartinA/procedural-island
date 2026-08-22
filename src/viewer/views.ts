@@ -25,8 +25,7 @@ type Stage = {
   grid: CompareGrid
 }
 
-// shows either the single island or the compare grid. the single view's camera
-// is kept, so coming back from the grid lands where it was
+// keeps the single view's camera, so coming back from the grid lands there
 export function createViewSwitcher(stage: Stage) {
   const { scene, camera, controls, fog, single, grid } = stage
   const singleCamera = { position: new Vector3(), target: new Vector3() }
@@ -49,8 +48,7 @@ export function createViewSwitcher(stage: Stage) {
   }
 }
 
-// a click on an island in the grid hands its seed to onPick. the end of an
-// orbit drag doesn't count
+// the end of an orbit drag doesn't count as a click
 export function pickGridIslands(
   canvas: HTMLCanvasElement,
   camera: Camera,

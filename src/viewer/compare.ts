@@ -16,14 +16,12 @@ import {
   regenerateIsland,
 } from './island'
 
-// at about 5ms an island, 16 still regenerate quickly enough to drag sliders
-// at the defaults
+// 16 still regenerate quickly enough to drag sliders at the defaults
 const GRID_SIDE = 4
 // room around each island as a share of how far it reaches from its axis
 const CELL_PADDING = 0.15
 
-// islands on the same params, counting up from the first seed along +x a row
-// at a time, from -z to +z. read like a page from the viewer's grid camera
+// counting up along +x a row at a time from -z, like a page from the camera
 export function createCompareGrid() {
   const group = new Group()
   const islands: Mesh[] = []
@@ -31,12 +29,9 @@ export function createCompareGrid() {
   const raycaster = new Raycaster()
   // everything the islands sweep through as they spin, for framing the camera
   const bounds = new Box3()
-  // they all look the same, so one does for the whole grid. clear leaves it
-  // be for the next time the grid opens
+  // one material for the whole grid. clear leaves it for next time
   const material = createIslandMaterial()
 
-  // builds the islands if the grid is empty and regenerates them in place
-  // otherwise
   function update(firstSeed: number, params: IslandParams) {
     for (let index = 0; index < GRID_SIDE * GRID_SIDE; index++) {
       const seed = gridSeed(firstSeed, index)
@@ -52,9 +47,7 @@ export function createCompareGrid() {
     layOut()
   }
 
-  // each column as wide as the widest island in it sweeps as it spins, and
-  // each row as deep. cells sized for one radius either overlapped or left
-  // the islands far apart at the others
+  // columns and rows sized by the widest sweep in them, so any radius fits
   function layOut() {
     const spans = islands.map((island) => islandSpan(island.geometry))
     const columnWidths = new Array<number>(GRID_SIDE).fill(0)
@@ -79,8 +72,7 @@ export function createCompareGrid() {
     })
   }
 
-  // frees the islands' buffers on the gpu while the grid isn't showing. the
-  // next update builds them again
+  // frees the islands' gpu buffers while the grid isn't showing
   function clear() {
     for (const island of islands) island.geometry.dispose()
     group.clear()
@@ -106,8 +98,7 @@ function gridSeed(firstSeed: number, index: number) {
   return (firstSeed + index) % (MAX_SEED + 1)
 }
 
-// how far the island reaches from the axis it spins around, and its lowest and
-// highest points
+// its reach from the spin axis, and its lowest and highest points
 function islandSpan(geometry: BufferGeometry) {
   const positions = geometry.getAttribute('position')
   let reach = 0

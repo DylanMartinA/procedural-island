@@ -8,9 +8,9 @@ feasibility study for Elaris. Elaris is a recycling app where every user gets a 
 their own that becomes more lush as they recycle. Rather than modeling an island per account,
 the app would generate one from a seed: a complete landmass, underside included, with its own
 outline and terrain, up to two rivers running off the rim in waterfalls, but the same art style
-as every other island. A flock of gulls circles it in the viewer. The same seed, params and
-generator version always rebuild the same island, so those are all the app has to store. This
-repo is standalone and doesn't depend on anything else in Elaris.
+as every other island. In the viewer, gulls circle it, perch in its trees and come and go. The
+same seed, params and generator version always rebuild the same island, so those are all the
+app has to store. This repo is standalone and doesn't depend on anything else in Elaris.
 
 The questions it's here to answer are whether the islands look good, whether generating them
 is fast enough for a phone, and whether there's room to place trees and other details on the
@@ -33,7 +33,7 @@ npm run dev           # the viewer, at http://localhost:5173 by default
 npm test              # the Vitest suite, about 15 seconds
 npx tsc --noEmit      # type check
 npm run sweep         # 3000 islands through every check, about 80 seconds
-npm run benchmark     # generation times, triangle counts and the flock's step
+npm run benchmark     # generation times, triangle counts and the birds' step
 npm run cross-engine  # JavaScriptCore against V8, macOS only
 npm run format        # Prettier over src, scripts and index.html
 npm run build         # production build in dist/, served by npm run preview
@@ -71,9 +71,12 @@ anything failed. The unit tests run smaller batches of the same checks, 50 seeds
 defaults with no rivers, a large island at radius 16, every param at its min, every param at its
 max, and the densest settings the ranges allow. It warms up on 20 islands first, then prints the
 median, 95th percentile and max of each time and of the island triangle, prop, prop triangle,
-river, water triangle and falls triangle counts. Last, it times 600 steps of the most birds the
-viewer allows, flying round a default island. The first line it prints is the CPU model and
-Node version.
+river, water triangle and falls triangle counts. Last come the birds, round the first default
+island with trees for 30 of them: 600 steps of all 80 of the flock's birds flying at once, then
+two minutes of the whole bird sim, perching, landing, arrivals and departures, at the most birds
+an island can be given. That runs at the usual activity and at twice it, and prints how many of
+the flock's birds were in use along with the step times. The first line it prints is the CPU
+model and Node version.
 
 **The cross-engine check** (`scripts/cross-engine.ts`) bundles `scripts/cross-engine-probe.ts`
 with esbuild and runs the same bundle under the JavaScriptCore shell that ships with macOS (the
@@ -90,8 +93,10 @@ values.
 Run `npm run dev` and open the local URL Vite prints. Drag to orbit, scroll to zoom, right-drag
 to pan. The island is flat shaded in its face colors, under a soft sky light and a warm sun,
 against a sky gradient with a little fog, and bobs and turns slowly on its own. Ripples run
-down its rivers, streaks slide down the falls, mist puffs up below them and gulls circle
-overhead, flapping out of step.
+down its rivers, streaks slide down the falls and mist puffs up below them. Gulls circle
+overhead, flapping out of step, and now and then one lands in a tree and folds its wings, or a
+few take off together. Every so often a bird heads off and fades into the haze, and new ones
+fly in from it.
 
 **Seed.** Add `?seed=` to the URL to pick an island, for example
 http://localhost:5173/?seed=1234. Seeds are whole numbers from 0 to 4294967295. Without one, or
@@ -114,8 +119,12 @@ so a reload resets them.
   raising it only ever adds trees. Rocks stay at any density.
 - **water**, with **show water** and **flow**. Flow runs from 0, a dry riverbed with no water or
   falls, to 1, and moving it rebuilds only the water and falls.
-- **birds**, with **show birds** and **count**, from 0 to 80. Changing the count starts a new
-  flock round the same island.
+- **birds**, with **show birds**, **population** and **activity**. Population, from 0 to 30
+  and 12 by default, is about how many birds stay round the island, though never more than it
+  has trees for, and a bare island still gets the odd bird passing. Activity, from 0 to 2 and 1
+  by default, is how often birds come and go, and at 0 nobody does. Neither starts the birds
+  over: the comings and goings drift toward the new numbers. Changing the tree density leaves
+  birds on the trees that stay and sends up the ones whose tree went.
 
 **Compare view.** Turning on compare seeds swaps the island for a 4 by 4 grid: the current seed
 and the 15 after it, all on the current params, without props or zone dots. Each row and column
@@ -218,7 +227,8 @@ height, and open everywhere else.
 a rock on every rocky one, each with a variant, a turn and a scale of its own. Steep, rim and
 river ground get nothing. Trees stand straight up and rocks lie along the slope, and both sink just
 far enough that no corner of the base is left in the air. `meshes` has the six meshes, in the
-same layout as the island's arrays, and `props` says where each one goes.
+same layout as the island's arrays, `props` says where each one goes, and `perches` has the top
+of each tree, for birds to land on.
 
 Placement and props each draw from an rng stream of their own. Changing tree density never
 moves the props already there, and the props can be rebuilt without regenerating the island.
@@ -274,8 +284,11 @@ that disagree about which side is out, and a signed volume that isn't positive.
 - `island.ts` turns generator output into geometry, `props.ts` draws the props as one instanced
   mesh per variant, and `zoneOverlay.ts` draws the zone dots.
 - `water.ts` draws the water, the falls and the mist, and `waterMotion.ts` animates them.
-- `flock.ts` is the boids flock, with no Three.js in it so the benchmark can run it, and
-  `birds.ts` draws it as one instanced mesh with the wing flap done on the GPU.
+- `flock.ts` is the boids flock, `perching.ts` has birds sit in the trees, take off and land,
+  and `arrivals.ts` sends them off and brings them in round a target population, with
+  `birdSim.ts` stepping all three. None of them touch Three.js, so the tests and the benchmark
+  can run them. `birds.ts` draws the birds as one instanced mesh, with the wing flap, the fold
+  and the fade done on the GPU.
 - `compare.ts`, `framing.ts` and `views.ts` lay out the compare grid, fit the camera to it, and
   switch between it and the single island.
 - `stats.ts` is the stats panel.

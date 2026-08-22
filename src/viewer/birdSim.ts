@@ -22,8 +22,7 @@ import {
   type Perching,
 } from './perching'
 
-// everything the birds get up to, kept clear of three so it can be stepped
-// and checked on its own
+// kept clear of three so it can be stepped and tested on its own
 export type BirdSim = {
   flock: Flock
   perching: Perching
@@ -31,9 +30,7 @@ export type BirdSim = {
   rng: Rng
 }
 
-// population is how many birds the island has round it, give or take, as
-// far as its trees go. they start out there, and the rest of the flock's
-// room starts out gone. activity is how often they come and go, 1 as usual
+// population is give or take, capped by the trees. activity 1 is the usual rate
 export function createBirdSim(
   rng: Rng,
   population: number,

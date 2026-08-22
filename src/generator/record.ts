@@ -16,8 +16,7 @@ export type IslandRecord = {
 
 const PARAM_KEYS = Object.keys(PARAM_RANGES) as (keyof IslandParams)[]
 
-// version 2 came before rivers. its islands are what this version builds with
-// them off
+// version 2 came before rivers and builds what this version does with them off
 const RIVERLESS_VERSION = 2
 const RIVERS_OFF: Partial<IslandParams> = {
   maxRivers: 0,
@@ -28,8 +27,7 @@ const RIVERLESS_KEYS = PARAM_KEYS.filter(
   (key) => !Object.hasOwn(RIVERS_OFF, key),
 )
 
-// the seed and params the generator will actually use, so the record matches
-// what got built
+// stored as the generator will use them, so the record matches what got built
 export function createIslandRecord(
   seed: number,
   params: IslandParams = DEFAULT_PARAMS,

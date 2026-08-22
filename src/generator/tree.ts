@@ -3,20 +3,16 @@ import { PALETTE, type Rgb } from './palette'
 import { createMeshBuilder, type MeshBuilder, type PropMesh } from './propMesh'
 import type { Rng } from './random'
 
-// how far each ring point can move in or out, as a share of the radius, so
-// the facets come out uneven instead of a perfect polygon
+// share of the radius a ring point can move, so the facets come out uneven
 const RING_JITTER = 0.12
 // each canopy tier this much narrower than the one under it
 const TIER_TAPER = 0.72
-// how far up the tier below the next one starts, as a share of its height.
-// under 1 so they overlap and read as one tree
+// share of a tier's height the next starts up it. under 1 so they overlap
 const TIER_STEP = 0.45
 // how much lighter each tier gets than the one under it, toward leavesLight
 const TIER_LIGHTEN = 0.2
 
-// a stubby low poly pine: a tapered trunk with two or three stacked cones of
-// leaves on it. 1 to 1.4 units tall and under 1 across, so two at the
-// placement spacing don't run into each other
+// 1 to 1.4 units tall and under 1 across, so neighbors can't touch
 export function generateTree(rng: Rng): PropMesh {
   const builder = createMeshBuilder()
   const sides = rng.int(5, 7)
@@ -51,8 +47,7 @@ export function generateTree(rng: Rng): PropMesh {
   return builder.build()
 }
 
-// points round a level circle, going from +x toward +z. turned a random amount
-// so neighboring rings' facets don't line up
+// from +x toward +z, turned randomly so rings' facets don't line up
 function ring(
   builder: MeshBuilder,
   rng: Rng,

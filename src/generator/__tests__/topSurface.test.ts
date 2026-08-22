@@ -146,8 +146,7 @@ describe('terraces', () => {
   })
 
   it('only moves the top surface up or down', () => {
-    // no rng draws and no change to which points get joined up, so the
-    // footprint, the underside and the triangles all stay put
+    // no rng draws or change in which points join, so all else stays
     for (const seed of SEEDS) {
       const smooth = buildIsland(seed)
       const terraced = buildIsland(seed, { ...DEFAULT_PARAMS, terraceSteps: 3 })
@@ -164,8 +163,7 @@ describe('terraces', () => {
   })
 
   it('leaves a flat top flat instead of dividing by zero', () => {
-    // clamped, so the noise gets capped at the plateau height like it would
-    // in generateIsland
+    // clamped, capping the noise at the plateau height
     const params = clampParams({
       ...DEFAULT_PARAMS,
       plateauHeight: 0,

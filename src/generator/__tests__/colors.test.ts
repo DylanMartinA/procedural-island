@@ -15,7 +15,6 @@ function buildMesh(triangles: Corner[][]) {
   }
 }
 
-// flat, facing up, at the given height
 function flatTriangle(height: number): Corner[] {
   return [
     [0, height, 0],
@@ -80,9 +79,7 @@ describe('faceColors', () => {
         [1, rise, 0],
       ]
     }
-    // about 30, 44 and 60 degrees. the middle one's cosine sits right
-    // between the two limits, where smoothstep gives half. the flat one at
-    // height 2 keeps the sloped ones' heights at the low end of the range
+    // about 30, 44 and 60 degrees. smoothstep gives half at the middle one
     const { positions, indices } = buildMesh([
       slopedTriangle(0.87),
       slopedTriangle(0.725),
@@ -104,10 +101,7 @@ describe('faceColors', () => {
   })
 
   it('bands the underside by stratum, ledges with the one above', () => {
-    // strata starting 2 and 4 below the rim. a wall from 0.5 down to 1.8, the
-    // ledge under it from 1.8 to 2, the next wall from 2 to 3.5, then a face
-    // from 4 to 5 in the last stratum. a ledge and a wall each as the two
-    // halves of a quad
+    // strata from 2 and 4 down: wall, ledge, wall, last stratum face
     const { positions, indices } = buildMesh([
       flatTriangle(0),
       ...quad(0.5, 1.8),
@@ -158,8 +152,7 @@ describe('faceColors', () => {
       flatTriangle(0),
       flatTriangle(0),
     ])
-    // all of the first triangle's corners, two of the second's, one of the
-    // third's
+    // all the first triangle's corners, two of the second's, one of the third's
     const riverbed = new Set([0, 1, 2, 3, 4, 6])
     const colors = faceColors(positions, indices, 4, [], riverbed)
     expectColor(colorOf(colors, 0), PALETTE.riverbed)

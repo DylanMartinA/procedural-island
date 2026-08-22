@@ -4,19 +4,12 @@ import type { Rng } from './random'
 import { insertEdges } from './insertEdges'
 import { triangulate, type Triangle } from './triangulate'
 
-// how far a point can wander from its grid spot, as a fraction of the spacing
-// each way. under a half, so neighbors can't land on top of each other
+// a fraction of the spacing each way, under half so neighbors can't meet
 const JITTER = 0.3
-// closest a point can sit to the outline, as a fraction of the spacing. with
-// nothing but the edge circles below, points slipped in right next to outline
-// points and made slivers along the rim down to about 1 degree. at half a
-// spacing the smallest angles there come out about as big as the interior's
+// a fraction of the spacing. points closer than this made slivers along the rim
 export const MIN_OUTLINE_DISTANCE = 0.5
 
-// a jittered grid over the footprint's bounding box, keeping the points that
-// land strictly inside it and clear of the outline. every grid spot draws its
-// jitter whether it's kept or not, so the draws don't depend on the outline's
-// shape
+// every spot draws its jitter, kept or not, so draws don't follow the outline
 export function interiorPoints(footprint: Point2[], rng: Rng, spacing: number) {
   let minX = Infinity
   let minY = Infinity
@@ -33,8 +26,7 @@ export function interiorPoints(footprint: Point2[], rng: Rng, spacing: number) {
   const firstRow = Math.floor(minY / spacing)
   const lastRow = Math.floor(maxY / spacing)
   const points: Point2[] = []
-  // spots sit in the middle of their grid cells, which keeps them off the
-  // center, the one place footprintRadiusAt can't measure from
+  // cell middles keep spots off the center, which footprintRadiusAt can't take
   for (let row = firstRow; row <= lastRow; row++) {
     for (let column = firstColumn; column <= lastColumn; column++) {
       const point = {
@@ -57,17 +49,13 @@ export function isClearInside(
   return !crowdsOutline(footprint, point, MIN_OUTLINE_DISTANCE * spacing)
 }
 
-// the outline goes first, so outline point i is top point i. the underside
-// hangs its rings off those same points, which is what lets the two halves
-// meet without a seam
+// outline first, so outline point i is top point i, which the underside uses
 export function topPoints(footprint: Point2[], rng: Rng, params: IslandParams) {
   const spacing = params.footprintRadius * params.topPointSpacing
   return [...footprint, ...interiorPoints(footprint, rng, spacing)]
 }
 
-// delaunay triangles over the top points, with the ones outside the footprint
-// dropped. that only works if every outline edge is a triangle edge: then no
-// triangle straddles the outline, and the centroid says which side it's on
+// dropping by centroid only works once every outline edge is a triangle edge
 export function topTriangles(
   points: Point2[],
   footprint: Point2[],
@@ -77,10 +65,7 @@ export function topTriangles(
     index,
     (index + 1) % footprint.length,
   ])
-  // keeping the interior clear of the outline is enough for its edges to come
-  // out of the triangulation on their own at the defaults. thin spikes and
-  // hard stretching crowd an edge with the outline's own points across the
-  // way though, so those get flipped back in
+  // spikes and hard stretching can still knock outline edges out, so flip them
   const triangles = insertEdges(points, triangulate(points), [
     ...outlineEdges,
     ...channelEdges,
@@ -97,11 +82,7 @@ export function topTriangles(
   })
 }
 
-// inside the circle that has an outline edge as its diameter, or closer to an
-// edge than minDistance. an edge with nothing in its circle is always in the
-// delaunay triangulation, so points in there are the ones that can push an
-// edge out. the circles pinch to nothing where two edges meet though, which
-// is where the distance comes in
+// inside the circle on an edge's diameter, which can knock the edge out
 function crowdsOutline(
   footprint: Point2[],
   point: Point2,

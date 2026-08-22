@@ -7,23 +7,18 @@ type Corner = [x: number, y: number, z: number]
 // radians the wings sweep up and down from level, and flaps a second
 export const FLAP_ANGLE = 0.6
 export const FLAP_RATE = 2.5
-// folded all the way, how far each point of a wing pulls in toward the hinge
-// and back along the body, as shares of how far out from the hinge it was
+// folded, the share of its reach from the hinge a wing point pulls in and back
 export const FOLD_IN = 0.85
 export const FOLD_BACK = 0.8
 
 export type BirdMesh = PropMesh & {
-  // per vertex, which wing it's on: -1 or 1 for the side, 0 for the body and
-  // tail
+  // per vertex: -1 or 1 for a wing's side, 0 for the body and tail
   wings: Float32Array
   // the line along z each wing turns about, at x = side * hinge.x
   hinge: { x: number; y: number }
 }
 
-// a small low poly gull: a stretched diamond of a body with its beak along +z,
-// a thin wedge of a wing either side along x and one for a tail. about 0.6 to
-// 0.8 units wingtip to wingtip, centered on the origin with y up. each part is
-// closed on its own
+// beak along +z, y up, about 0.6 to 0.8 units wingtip to wingtip
 export function generateBird(rng: Rng): BirdMesh {
   const builder = createMeshBuilder()
   const wings: number[] = []
@@ -100,15 +95,12 @@ export function generateBird(rng: Rng): BirdMesh {
   }
 }
 
-// how far up the wings are, in radians. phase is a share of a flap, so birds
-// given different ones don't flap in step
+// radians. phase is a share of a flap, so birds don't flap in step
 export function wingAngle(seconds: number, phase: number) {
   return FLAP_ANGLE * Math.sin((seconds * FLAP_RATE + phase) * Math.PI * 2)
 }
 
-// the bird's positions with its wings folded by fold, from 0 spread out to 1
-// tucked along its sides, then each turned up by angle about its hinge, both
-// tips rising together. the flap dies away as the wings fold
+// fold 0 is spread and 1 tucked. the flap dies away as the wings fold
 export function poseBird(bird: BirdMesh, angle: number, fold: number) {
   const positions = new Float32Array(bird.positions)
   const cos = Math.cos(angle * (1 - fold))
@@ -125,8 +117,7 @@ export function poseBird(bird: BirdMesh, angle: number, fold: number) {
   return positions
 }
 
-// corners and the triangles between them, each turned to face away from the
-// part's middle, whichever way round it was listed
+// each triangle turned to face away from the part's middle
 function part(
   builder: MeshBuilder,
   corners: Corner[],

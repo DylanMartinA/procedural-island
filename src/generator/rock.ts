@@ -3,15 +3,11 @@ import { PALETTE } from './palette'
 import { createMeshBuilder, type PropMesh } from './propMesh'
 import type { Rng } from './random'
 
-// how far each point can move in or out, as a share of its ring's radius,
-// and up or down, as a share of the rock's height. kept small enough that
-// neighboring rings can't fold over each other
+// shares of the radius and height, small enough that rings can't fold over
 const RADIUS_JITTER = 0.15
 const HEIGHT_JITTER = 0.06
 
-// a lumpy boulder: three rings of points closing to a point on top, with a
-// flat base so it sits flush on whatever face it's put on. roughly 0.4 to 0.8
-// across the long way, and a little narrower the other
+// roughly 0.4 to 0.8 across, with a flat base to sit flush on a face
 export function generateRock(rng: Rng): PropMesh {
   const builder = createMeshBuilder()
   const sides = rng.int(5, 7)
@@ -19,8 +15,7 @@ export function generateRock(rng: Rng): PropMesh {
   const height = radius * rng.range(0.8, 1.2)
   const stretch = rng.range(1, 1.35)
   const turn = rng.range(0, (Math.PI * 2) / sides)
-  // the base, the widest point and the shoulder under the top, each as a
-  // share of the height and of the radius
+  // base, widest point and shoulder, as shares of the height and radius
   const levels = [
     { height: 0, radius: 0.85 },
     { height: rng.range(0.3, 0.45), radius: 1 },

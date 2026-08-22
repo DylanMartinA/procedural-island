@@ -16,9 +16,7 @@ export type TopSurface = {
   triangles: Triangle[]
 }
 
-// the top points first, starting with the outline, then the underside rings
-// from the top down, then the tips and the hub if there is one. point 0 first
-// in each ring
+// vertex order: top points (outline first), rings top down, then tips and hub
 export function buildIslandMesh(top: TopSurface, underside: Underside) {
   const undersideRingCount = underside.rings.length
   const pointCount = underside.rings[0].length
@@ -28,8 +26,7 @@ export function buildIslandMesh(top: TopSurface, underside: Underside) {
     return undersideStart + ring * pointCount + point
   }
 
-  // going down the sides, level 0 is the rim and the underside rings follow.
-  // the rim is the top's own outline vertices, so the two halves share them
+  // level 0 is the rim, which is the top's own outline vertices
   function sideVertex(level: number, point: number) {
     if (level === 0) return point
     return undersideVertex(level - 1, point)
@@ -57,9 +54,7 @@ export function buildIslandMesh(top: TopSurface, underside: Underside) {
     writeVertex(positions, hubVertex, { x: 0, y: 0 }, -hubDepth)
   }
 
-  // quads from the rim down through the underside rings, a fan from each tip
-  // over its sector of the last ring, which covers every last ring edge once,
-  // and two triangles per tip around the hub
+  // side quads, a fan per tip over its sector, two triangles per tip at the hub
   const hubTriangleCount = hubDepth === undefined ? 0 : tips.length * 2
   const undersideTriangleCount =
     pointCount * (2 * undersideRingCount + 1) + hubTriangleCount
@@ -73,13 +68,10 @@ export function buildIslandMesh(top: TopSurface, underside: Underside) {
     indices[cursor++] = c
   }
 
-  // footprint y becoming world z mirrors the plane, so triangles that are
-  // counter-clockwise in footprint space come out clockwise seen from +y.
-  // three.js wants counter-clockwise for the front, so each one is flipped
+  // footprint y to world z mirrors, so flip to stay counter-clockwise from +y
   for (const [a, b, c] of top.triangles) addTriangle(a, c, b)
 
-  // the sides shrink going down, so the lower ring of each pair is the inner
-  // one. wound so they face out and down
+  // the lower ring of each pair is the inner one, wound to face out and down
   for (let level = 0; level < undersideRingCount; level++) {
     for (let point = 0; point < pointCount; point++) {
       const next = (point + 1) % pointCount
@@ -92,8 +84,7 @@ export function buildIslandMesh(top: TopSurface, underside: Underside) {
     }
   }
 
-  // counter-clockwise in footprint space faces down from here on. a lone tip's
-  // sector wraps all the way round to where it started
+  // counter-clockwise in footprint space faces down from here on
   const lastRing = undersideRingCount - 1
   tips.forEach((tip, index) => {
     const nextTip = tips[(index + 1) % tips.length]
@@ -109,8 +100,7 @@ export function buildIslandMesh(top: TopSurface, underside: Underside) {
     }
   })
 
-  // the fans leave a gap between each pair of neighboring tips, down from the
-  // point their sectors share. the hub closes them all
+  // the hub closes the gaps the fans leave between neighboring tips
   if (hubDepth !== undefined) {
     tips.forEach((tip, index) => {
       const nextTip = tips[(index + 1) % tips.length]

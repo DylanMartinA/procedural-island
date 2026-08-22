@@ -114,8 +114,7 @@ describe('placement stream', () => {
   })
 })
 
-// the first top triangle in index order with no negative weight, or failing
-// that the one with the largest smallest weight
+// first top triangle in index order with no negative weight, else the closest
 function walkAllTriangles(island: IslandMesh, point: Point2) {
   const { positions, indices, terrain } = island
   let best = 0

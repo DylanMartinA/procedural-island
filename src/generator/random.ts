@@ -1,8 +1,7 @@
 // seeds are uint32s
 export const MAX_SEED = 0xffffffff
 
-// mulberry32. Math.imul and >>> keep every step in 32-bit integer math,
-// so a Dart port just masks with 0xffffffff where JS wraps implicitly
+// mulberry32, all 32-bit integer math so a Dart port can mask with 0xffffffff
 export function createRng(seed: number) {
   let state = seed >>> 0
 
@@ -27,8 +26,7 @@ export function createRng(seed: number) {
   return { next, range, int }
 }
 
-// the seed itself drives the terrain. these steps get streams of their own,
-// so drawing more or less in one never moves what another draws
+// the seed drives the terrain. a stream's draws never move another's
 export const RNG_STREAMS = {
   placement: 1,
   props: 2,
@@ -37,8 +35,7 @@ export const RNG_STREAMS = {
   birds: 5,
 }
 
-// murmur3's finalizer over the seed and the stream, so neighboring seeds and
-// streams start far apart in mulberry32's sequence
+// murmur3's finalizer, so neighboring seeds and streams start far apart
 export function streamSeed(seed: number, stream: number) {
   let hash = (seed ^ Math.imul(stream, 0x9e3779b9)) >>> 0
   hash = Math.imul(hash ^ (hash >>> 16), 0x85ebca6b)

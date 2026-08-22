@@ -25,20 +25,16 @@ import { aroundIsland, FLOCK_STEP, measureObstacles, MODES } from './flock'
 import { createIslandMaterial, faceColoredGeometry } from './island'
 import { movePerches } from './perching'
 
-// steps the flock can catch up on in one frame. a longer gap, like the tab
-// being hidden, just slows the flock down for it
+// steps caught up per frame. a longer gap, like a hidden tab, slows the flock
 const MAX_STEPS_PER_FRAME = 5
 const HIDDEN = new Matrix4().makeScale(0, 0, 0)
-// radians a perched bird's beak tips up, and the most a flying one's tips up
-// or down
+// radians a perched beak tips up, and the most a flying one tips either way
 const PERCHED_PITCH = 0.45
 const MOST_PITCH = 0.8
 // how much of the way the wings fold or spread in a second
 const FOLD_RATE = 4
 
-// the flock round the island, one instanced mesh for all of it. seeded from
-// the island's seed, so the same island always starts with the same birds in
-// the same places
+// seeded from the island's seed, so an island always starts with the same birds
 export function createBirdsLayer() {
   const group = new Group()
   const time = { value: 0 }
@@ -46,8 +42,7 @@ export function createBirdsLayer() {
   const material = createIslandMaterial()
   // so birds far out can fade into the haze
   material.transparent = true
-  // the same as poseBird, done on the gpu so every bird can share the one
-  // mesh and still flap on its own phase
+  // poseBird on the gpu, so all birds share one mesh and flap out of step
   material.onBeforeCompile = (shader) => {
     shader.uniforms.time = time
     shader.uniforms.hinge = hinge
@@ -122,8 +117,7 @@ export function createBirdsLayer() {
     const { flock } = sim
     hinge.value.set(bird.hinge.x, bird.hinge.y)
     const geometry = faceColoredGeometry(bird)
-    // the geometry has three corners of its own per face, so each corner
-    // takes its vertex's wing
+    // three corners of its own per face, so each corner takes its vertex's wing
     const wings = Float32Array.from(
       bird.indices,
       (vertex) => bird.wings[vertex],
@@ -147,15 +141,13 @@ export function createBirdsLayer() {
     birds = new InstancedMesh(geometry, material, flock.count)
     // the bounds are one bird's at the origin, nowhere near the flock
     birds.frustumCulled = false
-    // ahead of the water and falls, which are see through too. a bird behind
-    // a fall then shows through it, and one in front hides what's behind
+    // before the see-through water and falls, so birds behind a fall show
     birds.renderOrder = -1
     group.add(birds)
     behind = 0
   }
 
-  // the falls change with the flow, the birds carry on round whatever's
-  // there now
+  // the falls change with the flow, and the birds fly round what's there now
   function avoid(island: IslandMesh, waterfalls: Waterfalls | undefined) {
     sim.flock.obstacles = measureObstacles(
       island,
@@ -168,8 +160,7 @@ export function createBirdsLayer() {
     movePerches(sim.flock, sim.perching, perches)
   }
 
-  // nobody's sent off or brought in on the spot, the comings and goings just
-  // drift toward it
+  // nobody's sent off or brought in at once, the comings and goings drift to it
   function setPopulation(population: number) {
     sim.arrivals.population = population
   }
@@ -184,8 +175,7 @@ export function createBirdsLayer() {
 
   function animate(seconds: number, elapsed: number, camera: Vector3) {
     if (birds === undefined) return
-    // the island turns and bobs under the camera, so it's somewhere new in
-    // the flock's space every frame
+    // the island turns and bobs, so the camera moves in the flock's space
     group.updateWorldMatrix(true, false)
     group.worldToLocal(eye.copy(camera))
     sim.arrivals.viewer = { x: eye.x, y: eye.y, z: eye.z }
@@ -205,10 +195,7 @@ export function createBirdsLayer() {
       const perched = modes[bird] === MODES.perched
       const fold = folds.array[bird] + (perched ? folding : -folding)
       folds.array[bird] = Math.min(Math.max(fold, 0), 1)
-      // beak along the way it's flying, wings level with the ground. a turn
-      // about x the positive way tips the beak down. off the perch but not
-      // yet in the flock, a bird can be going too slowly for its velocity to
-      // say which way it faces, so it keeps the heading the sim gives it
+      // +x turns tip the beak down. slow birds keep the sim's heading
       const heading = sim.perching.headings[bird]
       if (perched) {
         turn.set(-PERCHED_PITCH, heading, 0)

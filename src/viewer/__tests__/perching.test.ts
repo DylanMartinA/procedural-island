@@ -7,8 +7,7 @@ import { createBirdSim, stepBirdSim } from '../birdSim'
 import { aroundIsland, measureObstacles, MODES, type Flock } from '../flock'
 import { movePerches, type Perching } from '../perching'
 
-// the island's perches at each tree density, and a flock round it that's
-// had a while to take off and land
+// perches at each tree density, and a flock that's had a while to settle
 function birdsOn(seed: number, densities: number[], count = 40, steps = 600) {
   const island = generateIsland(seed)
   const placements = placeOnIsland(island, seed)
@@ -145,8 +144,7 @@ describe('perching', () => {
           if (modes[bird] !== MODES.perched) continue
           if (flock.modes[bird] !== MODES.takingOff || leader === -1) continue
           followed++
-          // off within a moment of its leader, so it's still climbing, and
-          // heading much the same way
+          // off moments after its leader, so still climbing its way
           expect(flock.modes[leader]).toBe(MODES.takingOff)
           const turn = perching.headings[bird] - perching.headings[leader]
           expect(Math.abs(turn)).toBeLessThanOrEqual(0.3)

@@ -52,8 +52,7 @@ describe('hashMesh', () => {
   })
 
   it('rounds halves up, negative ones included', () => {
-    // -1/32 is exactly -312.5 steps. dart's round would take it away from zero
-    // to -313 instead
+    // -1/32 is exactly -312.5 steps, which Dart's round would take to -313
     const half = tetrahedron()
     half.positions[10] = -0.03125
     const nearby = tetrahedron()

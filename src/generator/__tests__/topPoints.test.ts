@@ -72,9 +72,7 @@ describe('topPoints', () => {
   })
 
   it('leaves room inside at the fewest outline points the params allow', () => {
-    // stretched, jagged and spaced out as far as the ranges go. below the min,
-    // outlines like these sometimes lost every interior point to the outline
-    // and came out flat
+    // stretched, jagged and spaced out as far as the ranges go
     const params = {
       ...STRETCHED,
       footprintPoints: PARAM_RANGES.footprintPoints.min,

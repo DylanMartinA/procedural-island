@@ -5,11 +5,9 @@ import { poissonDisk } from './poisson'
 import { createRng, RNG_STREAMS, streamSeed } from './random'
 import { classifyGround, type Zone } from './zones'
 
-// closest two placements can be, in world units. fixed rather than scaled
-// with the island, since whatever goes on them stays the same size
+// world units, fixed since what goes on them stays the same size
 const PLACEMENT_SPACING = 1
-// world units added round each triangle's bounds when it's bucketed, so
-// rounding can't leave it out of the cell of a point on its edge
+// world units of padding, so rounding can't miss a triangle at its edge
 const BUCKET_PADDING = 1e-6
 
 export type Vec3 = { x: number; y: number; z: number }
@@ -22,12 +20,7 @@ export type Placement = {
   zone: Zone
 }
 
-// spots on the top for things to go, each with the kind of ground it's on.
-// kept out of generateIsland, so what sits on an island can change without
-// rebuilding it. seed is the island's. its placement stream doesn't care how
-// many draws the terrain took, so params that leave the outline alone leave
-// the placements where they were. ones in a river or on its banks are in
-// the river zone, which takes nothing
+// its own stream, so params that leave the outline alone leave placements put
 export function placeOnIsland(island: IslandMesh, seed: number): Placement[] {
   const { positions, indices, terrain } = island
   function pointOf(vertex: number) {
@@ -58,14 +51,10 @@ export function placeOnIsland(island: IslandMesh, seed: number): Placement[] {
         values[corners[2]] * weights[2]
       )
     }
-    // the triangle is flat, so its corners' heights blended this way land
-    // right on its surface
+    // the triangle's flat, so its corners' blended heights land on its surface
     const height = interpolate(terrain.heights)
     const normal = faceNormal(positions, corners)
-    // the vertex slopes average out the faces round each vertex, and a steep
-    // face between flatter ones got lost. over 300 seeds at the defaults about
-    // a quarter of the placements sat on a face steeper than their zone
-    // allowed, some by nearly 30 degrees
+    // vertex slopes average away a steep face between flatter ones
     const faceSlope = (Math.acos(normal.y) * 180) / Math.PI
     const inRiver = rivers.some(
       ({ middle, reach }) => nearestOnPolyline(sample, middle).distance < reach,
@@ -86,10 +75,7 @@ export function placeOnIsland(island: IslandMesh, seed: number): Placement[] {
   })
 }
 
-// finds things on the top surface. its triangles are bucketed into a grid
-// over its bounds, about one per cell, so a lookup only tries the few sharing
-// the point's cell. walking all of them for every lookup put props on a
-// radius 16 island at about 40ms
+// triangles bucketed into a grid, about one per cell, so lookups stay cheap
 export function createSurfaceLookup(island: IslandMesh) {
   const { positions, indices, terrain } = island
   let minX = Infinity
@@ -140,9 +126,7 @@ export function createSurfaceLookup(island: IslandMesh) {
     return Math.min(...barycentric(positions, corners, point))
   }
 
-  // the first top triangle in index order the point is inside, the same one
-  // walking all of them finds. a point off the top, or a hair outside it on
-  // an edge, still walks them all for the one it's least far outside
+  // the first top triangle in index order with the point, as a full walk finds
   function triangleAt(point: Point2) {
     const column = columnOf(point.x)
     const row = rowOf(point.y)
@@ -163,8 +147,7 @@ export function createSurfaceLookup(island: IslandMesh) {
     return best
   }
 
-  // the top's height straight over or under a point in footprint space. past
-  // the rim, the face along the rim there carries on out to it
+  // in footprint space. past the rim, the rim's face there carries on out
   function heightAt(point: Point2) {
     const triangle = triangleAt(point)
     const corners = indices.subarray(triangle * 3, triangle * 3 + 3)
@@ -181,8 +164,7 @@ export function createSurfaceLookup(island: IslandMesh) {
 
 export type SurfaceLookup = ReturnType<typeof createSurfaceLookup>
 
-// each corner's weight is the share of the triangle's area across from it, in
-// footprint space
+// a corner's weight is the share of area across from it, in footprint space
 function barycentric(
   positions: Float32Array,
   corners: Uint32Array,
@@ -202,8 +184,7 @@ function barycentric(
   return [acrossA / area, acrossB / area, acrossC / area]
 }
 
-// the top's faces are wound counter-clockwise seen from above, so this comes
-// out pointing up
+// top faces wind counter-clockwise from above, so this points up
 function faceNormal(positions: Float32Array, corners: Uint32Array): Vec3 {
   const [a, b, c] = corners
   const abX = positions[b * 3] - positions[a * 3]

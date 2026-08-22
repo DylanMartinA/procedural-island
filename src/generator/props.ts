@@ -11,8 +11,7 @@ import { generateRock } from './rock'
 import { generateTree } from './tree'
 import type { Zone } from './zones'
 
-// meshes made per kind, shared out over the placements. enough that the same
-// one rarely ends up next to itself, and each is one instanced draw
+// per kind. enough that one rarely sits next to itself, each one draw
 const VARIANT_COUNT = 3
 // a uniform scale on top of the variant's own size
 const TREE_SCALE = { min: 0.8, max: 1.2 }
@@ -32,11 +31,9 @@ export type Prop = {
   kind: PropKind
   // which of its kind's meshes
   variant: number
-  // where the middle of its base goes. on uneven ground that's a little under
-  // the surface, so no edge of the base is left in the air
+  // middle of its base, sunk a little on uneven ground so no edge floats
   position: Vec3
-  // where the mesh's own +y ends up pointing. trees grow straight up whatever
-  // the slope, rocks lie along it
+  // where the mesh's +y ends up. trees stay upright, rocks lie along the slope
   up: Vec3
   // radians round up, turned before it's tipped over onto up
   yaw: number
@@ -50,11 +47,7 @@ export type PropSet = {
   perches: Vec3[]
 }
 
-// seed is the island's. on a stream of its own, so the props can be rebuilt
-// without going back through placement or the terrain. treeDensity runs from
-// 0, no trees at all, to 1, a tree on every open placement. it's the hook for
-// the barren to lush progression in Elaris: an island would start low and
-// climb as its owner recycles. every rocky placement gets a rock regardless
+// own stream, so props rebuild alone. treeDensity is the barren-to-lush hook
 export function scatterProps(
   island: IslandMesh,
   placements: Placement[],
@@ -75,13 +68,11 @@ export function scatterProps(
   const props: Prop[] = []
   const perches: Vec3[] = []
   for (const placement of placements) {
-    // drawn for every placement, prop or not, so one changing zone doesn't
-    // reshuffle the props on all the others after it
+    // drawn for every placement, so a changed zone doesn't reshuffle the rest
     const variant = rng.int(0, VARIANT_COUNT - 1)
     const yaw = rng.range(0, Math.PI * 2)
     const scaleRoll = rng.next()
-    // each placement's roll stays the same whatever the density, so raising
-    // it only ever adds trees and never moves or swaps the ones already there
+    // the roll ignores density, so raising it only ever adds trees
     const growthRoll = rng.next()
     const kind = ZONE_PROPS[placement.zone]
     if (kind === undefined) continue
@@ -130,11 +121,7 @@ function baseCorners(mesh: PropMesh) {
   return corners
 }
 
-// set down at one point, a prop's base still reaches out over the ground
-// round it. an upright trunk on a slope, or a rock lying along one face where
-// the next falls away, ends up with an edge in the air. at the defaults that
-// was up to about 0.08 under trees and 0.3 under rocks. sinking by the worst
-// gap under any base corner puts the whole edge on or under the ground
+// sunk by the worst gap under any base corner, so no edge hangs in the air
 function sinkDepth(surface: SurfaceLookup, prop: Prop, base: Vec3[]) {
   let sink = 0
   for (const corner of base) {
@@ -148,9 +135,7 @@ function sinkDepth(surface: SurfaceLookup, prop: Prop, base: Vec3[]) {
   return sink
 }
 
-// a point on the mesh relative to the prop's position: scaled, turned by yaw
-// round y, then tipped over by the shortest turn that takes y onto up. the
-// same as the viewer's quaternions
+// scaled, turned by yaw, then tipped y onto up, the same order as the viewer
 function orient(point: Vec3, prop: Prop): Vec3 {
   const { yaw, scale, up } = prop
   const turned = {

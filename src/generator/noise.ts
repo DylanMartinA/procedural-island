@@ -1,13 +1,11 @@
-// 2d simplex noise, following Stefan Gustavson's public domain reference
-// from "Simplex noise demystified"
+// 2d simplex noise after Stefan Gustavson's "Simplex noise demystified"
 
 import type { Rng } from './random'
 
 const F2 = 0.5 * (Math.sqrt(3) - 1)
 const G2 = (3 - Math.sqrt(3)) / 6
 
-// x and y of the reference's 12 grad3 vectors with z dropped, so the axis
-// directions show up twice, same as the reference
+// the reference's 12 grad3 vectors with z dropped, so the axes show up twice
 const GRAD_X = [1, -1, 1, -1, 1, -1, 1, -1, 0, 0, 0, 0]
 const GRAD_Y = [1, 1, -1, -1, 0, 0, 0, 0, 1, -1, 1, -1]
 

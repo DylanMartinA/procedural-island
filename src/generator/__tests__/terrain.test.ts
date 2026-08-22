@@ -4,8 +4,7 @@ import { DEFAULT_PARAMS } from '../params'
 
 const SEEDS = [1, 2, 3, 42, 1000]
 
-// a plain circle with a smooth plateau, so the slope and edge distance at any
-// point can be worked out by hand
+// a plain circle with a smooth plateau, so slopes can be worked out by hand
 const ROUND = {
   ...DEFAULT_PARAMS,
   footprintIrregularity: 0,
@@ -23,8 +22,7 @@ function topDistances(positions: Float32Array, topVertexCount: number) {
   return distances
 }
 
-// the falloff's own slope in degrees at a distance from the center, from the
-// derivative of the smoothstep in topSurface.ts
+// the falloff's slope in degrees, from topSurface's smoothstep
 function falloffSlope(distance: number, params: typeof ROUND) {
   const { footprintRadius, edgeBand, plateauHeight } = params
   const inset = (1 - distance / footprintRadius) / edgeBand
@@ -64,8 +62,7 @@ describe('terrain metadata', () => {
       })
       for (const slope of flat.terrain.slopes) expect(slope).toBe(0)
 
-      // the round plateau runs 3.3 out at the defaults, and a vertex's faces
-      // don't reach much more than a point spacing past it
+      // the plateau runs 3.3 out, and faces reach a spacing past
       const { positions, terrain } = generateIsland(seed, ROUND)
       const distances = topDistances(positions, terrain.topVertexCount)
       distances.forEach((distance, vertex) => {
@@ -81,9 +78,7 @@ describe('terrain metadata', () => {
         const { positions, terrain } = generateIsland(seed, params)
         const distances = topDistances(positions, terrain.topVertexCount)
         distances.forEach((distance, vertex) => {
-          // the middle of the band, where it's nearly straight. each vertex
-          // normal still averages faces about a point spacing either way, and
-          // over ten seeds that put them up to a tenth off
+          // mid-band, where it's nearly straight
           if (distance < 4.4 || distance > 4.9) return
           const expected = falloffSlope(distance, params)
           const error = Math.abs(terrain.slopes[vertex] - expected)

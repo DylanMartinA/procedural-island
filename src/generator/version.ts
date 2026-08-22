@@ -1,3 +1,2 @@
-// covers everything built from a seed and params: the island, its placements
-// and its props. bump it whenever any of them would come out differently
+// bump whenever the island, placements or props change for an existing seed
 export const GENERATOR_VERSION = 3

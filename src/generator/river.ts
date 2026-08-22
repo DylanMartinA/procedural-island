@@ -17,15 +17,12 @@ import { pointHeights, type HeightField } from './topSurface'
 import type { Triangle } from './triangulate'
 import type { Underside } from './underside'
 
-// shares of the top's highest point and of the farthest any top point gets
-// from the rim
+// shares of the top's peak and of the farthest any top point gets from the rim
 export const SOURCE_MIN_HEIGHT = 0.6
 export const SOURCE_MIN_INSET = 0.5
-// as a share of how far the side wall has dropped under the closest top
-// points to the rim, see outletDepth
+// share of the side wall's drop under the top points nearest the rim
 const MAX_NOTCH_DEPTH = 0.5
-// world units the rim either side of an outlet can stick out past it, within
-// the river's width
+// world units the rim beside an outlet can stick out past it
 export const MAX_INLET_DEPTH = 0.25
 
 export type River = {
@@ -33,18 +30,15 @@ export type River = {
   path: number[]
   // top vertices across its flat bed, the middle and both edges
   bed: number[]
-  // one per path vertex, the lowest ground beside the river there before it
-  // was cut, out to where its banks meet the ground. the rim's 0 at the end
+  // per path vertex, the lowest ground beside the river before it was cut
   banks: number[]
   // world units across its flat bed
   width: number
-  // world units out either side of the middle to where the banks meet the
-  // ground
+  // world units from the middle out to where the banks meet the ground
   reach: number
 }
 
-// seed is the island's. the top comes back as it was with no river, and
-// rebuilt round the channels with any
+// the top as it was with no river, rebuilt round the channels with any
 export function addRivers(
   seed: number,
   params: IslandParams,
@@ -62,8 +56,7 @@ export function addRivers(
   let ends = riverEnds(points, footprint, underside, halfWidth, spacing)
   const first = pickRiverSource(points, heights, footprint, rng, ends.blocked)
   if (first === undefined) return { top, rivers: [] }
-  // drawn after the first source, so an island that gets one river gets the
-  // one it would have had before there could be more
+  // drawn after the first source, so one river is the same at any max
   const count = rng.int(0, params.maxRivers)
   const paths: number[][] = []
   for (let river = 0; river < count; river++) {
@@ -75,8 +68,7 @@ export function addRivers(
     const path = traceDownhill(source, points, heights, triangles, ends)
     if (path === undefined) continue
     paths.push(path)
-    // the next one keeps its channel and banks off this one's. the room for
-    // smoothing covers how far a channel can stray from its path
+    // the next keeps off this one's channel and banks, with room to smooth
     const middle = path.map((vertex) => points[vertex])
     const blocked = ends.blocked.map(
       (off, vertex) =>
@@ -148,12 +140,7 @@ export type RiverEnds = {
   blocked: boolean[]
 }
 
-// the back of an inlet narrower than the river is no outlet. the cliff
-// either side sticks out past it, at the rim or further down where the rings
-// bulge, and falls off it would have to hang well clear of the cliff to get
-// past. the points right next to one are kept clear too, or rivers ran along
-// just inside the rim to get past it, and their last stretch could cut
-// across the outline
+// the back of an inlet narrower than the river is no outlet, nor beside it
 function riverEnds(
   points: Point2[],
   footprint: Point2[],
@@ -190,10 +177,7 @@ function riverEnds(
   }
 }
 
-// the side wall slopes from the rim down to the first ring, and nothing on
-// the top but the rim gets closer to the outline than clearance. with the
-// ring far in, a notch at full depth would leave the bed near the rim under
-// the wall, so it's held to the share of the drop the wall has made by then
+// held to the share of the drop the side wall's made, or the bed dips under it
 function outletDepth(
   footprint: Point2[],
   underside: Underside,
@@ -213,8 +197,7 @@ function length(point: Point2) {
   return Math.sqrt(point.x * point.x + point.y * point.y)
 }
 
-// a top point picked at random from the ones high up and well in from the
-// rim and not blocked, or undefined when there are none
+// a random high, well-in, unblocked top point, or undefined if there's none
 export function pickRiverSource(
   points: Point2[],
   heights: number[],
@@ -236,9 +219,7 @@ export function pickRiverSource(
   return candidates[rng.int(0, candidates.length - 1)]
 }
 
-// steepest descent over the heights with every hollow filled to where it
-// spills over. on a filled hollow's flat top it follows the flood back out to
-// the spill point. undefined if the source can't reach an outlet at all
+// steepest descent with hollows filled. undefined if no outlet is reachable
 export function traceDownhill(
   source: number,
   points: Point2[],
@@ -267,10 +248,7 @@ export function traceDownhill(
   return path
 }
 
-// priority flood. each vertex gets the lowest level it can drain to an
-// outlet at, and the neighbor it drains through. every step along the
-// outflows goes to a vertex reached earlier, so they all lead to an outlet.
-// blocked vertices never get reached, so nothing drains through them
+// priority flood. blocked vertices never get reached, so nothing drains through
 function floodFromRim(
   heights: number[],
   neighbors: Set<number>[],

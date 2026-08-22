@@ -38,8 +38,7 @@ function hullSize(points: Point2[]) {
   return halfHull(sorted) + halfHull(sorted.reverse())
 }
 
-// positive when the point is inside the circle through a, b and c, given
-// they go round counter-clockwise
+// positive when the point's inside the circle through counter-clockwise a, b, c
 function inCircle(a: Point2, b: Point2, c: Point2, point: Point2) {
   const [aX, aY, bX, bY, cX, cY] = [
     a.x - point.x,
@@ -95,8 +94,7 @@ describe('triangulate', () => {
     expect(triangulate(points)).toEqual(triangulate(points))
   })
 
-  // every circle test between these is a near tie. without the hole repair in
-  // triangulate those turn triangles over
+  // every circle test here is a near tie, which the hole repair has to handle
   it('still triangulates points that all sit on one circle', () => {
     const count = 64
     const points = Array.from({ length: count }, (_, index) => {

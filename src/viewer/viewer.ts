@@ -35,14 +35,12 @@ import { createViewSwitcher, pickGridIslands } from './views'
 import { createWaterLayer } from './water'
 import { createZoneOverlay } from './zoneOverlay'
 
-// soft blue overhead easing into a warm haze below, light enough that the
-// greens and browns stand out against it. style.css has the same pair
+// blue overhead into a warm haze below. style.css has the same pair
 const SKY_TOP = '#9fc3e4'
 const SKY_BOTTOM = '#f0e4d4'
 // halfway between the two, which is about what's behind the island
 const FOG_COLOR = '#c8d4dc'
-// about 3% at the starting camera distance and a fifth by 60 units out, so
-// it's mostly the far side of a big island that fades
+// about 3% at the starting distance, so it's mostly a big island's far side
 const FOG_DENSITY = 0.008
 
 // up and down by this much over a period in seconds
@@ -72,16 +70,14 @@ export function startViewer() {
   const propParams = { treeDensity: 1 }
   const waterParams = { flow: 1 }
   const birdParams = { population: 12, activity: 1 }
-  // kept from the last single view regenerate, which fills them in before
-  // anything reads them, so the props can be rebuilt on their own
+  // kept from the last single view regenerate, so props can be rebuilt alone
   let generated: IslandMesh
   let placements: Placement[]
   let waterfalls: Waterfalls | undefined
   let perches: Vec3[]
   let terrainTime: number
   let placementTime: number
-  // the island and whatever sits on it, bobbing and turning together. the
-  // island's geometry gets filled in by the first regenerate
+  // the island and what sits on it, bobbing and turning together
   const single = new Group()
   scene.add(single)
   const island = new Mesh(new BufferGeometry(), createIslandMaterial())
@@ -135,24 +131,20 @@ export function startViewer() {
       birdsLayer.avoid(generated, waterfalls)
       return
     }
-    // the island and its placements stay as they are, and so do the birds.
-    // the grid has no props, and switching back to the single view rebuilds
-    // them anyway
+    // only the single view's props. the island, placements and birds stay
     if (property === 'treeDensity') {
       if (view.compare) return
       rebuildProps()
       birdsLayer.perchOn(perches)
       return
     }
-    // so a reload or a shared link comes back to the same seed. params stay
-    // out of the url for now, so those reset
+    // so a reload or shared link gets the seed. params aren't in the url yet
     if (property === 'seed') writeSeedToUrl(view.seed)
     if (property === 'compare') switchView(view.compare)
     regenerate()
   })
 
-  // only the view that's showing gets rebuilt, the other catches up when it's
-  // switched back to
+  // only the showing view rebuilds, the other catches up when switched to
   function regenerate() {
     if (!view.compare) {
       const started = performance.now()
@@ -170,8 +162,7 @@ export function startViewer() {
     }
     statsPanel.hide()
     grid.update(view.seed, params)
-    // the grid's size changes with the params and the seeds, so it gets
-    // framed again every time
+    // the grid's size changes with params and seeds, so it's framed every time
     frameBox(camera, controls.target, grid.bounds)
   }
 
@@ -199,10 +190,7 @@ export function startViewer() {
     })
   }
 
-  // the fill does most of the work. with a dark ground color and a strong key,
-  // faces turned away from the sun or down went close to black, and the
-  // ledges between strata read as black lines. a lighter warm ground plus a
-  // little flat ambient keeps them at around half brightness instead
+  // a light warm ground and some ambient keep faces turned away from black
   scene.add(new HemisphereLight('#e6f0ff', '#9c8a76', 1.6))
   scene.add(new AmbientLight('#f4efe8', 0.6))
 
@@ -225,8 +213,7 @@ export function startViewer() {
     grid,
   })
 
-  // clicking an island in the grid opens it on its own, the same as typing its
-  // seed in and switching compare off
+  // opens a grid island alone, like typing its seed and turning compare off
   function openIsland(seed: number) {
     view.seed = seed
     view.compare = false
@@ -256,8 +243,7 @@ export function startViewer() {
 
   let lastSeconds = 0
   renderer.setAnimationLoop((time) => {
-    // the island moves rather than the camera, so the orbit controls keep the
-    // view to themselves
+    // the island moves, not the camera, so the orbit controls keep the view
     const seconds = time / 1000
     const elapsed = seconds - lastSeconds
     lastSeconds = seconds
@@ -277,8 +263,7 @@ export function startViewer() {
   })
 }
 
-// a background texture gets stretched to fill the screen, so a strip one pixel
-// wide is enough
+// the background stretches to fill the screen, so a pixel-wide strip does
 function skyGradient() {
   const canvas = document.createElement('canvas')
   canvas.width = 1

@@ -10,8 +10,7 @@ import { generateIsland, type IslandMesh } from '../generator/island'
 import type { MeshArrays } from '../generator/mesh'
 import type { IslandParams } from '../generator/params'
 
-// flatShading works out face normals in the shader for the faceted look, so
-// the vertex normals only show if it gets turned off
+// flatShading facets in the shader, so vertex normals only show without it
 export function createIslandMaterial() {
   return new MeshStandardMaterial({ vertexColors: true, flatShading: true })
 }
@@ -32,8 +31,7 @@ export function regenerateIsland(
   replaceIslandGeometry(island, generateIsland(seed, params))
 }
 
-// the material stays, only the geometry is rebuilt. the old one's buffers sit
-// on the gpu until disposed, and a slider drag regenerates on every tick
+// old buffers stay on the gpu until disposed, and a drag regenerates every tick
 export function replaceIslandGeometry(island: Mesh, generated: IslandMesh) {
   island.geometry.dispose()
   island.geometry = faceColoredGeometry(generated)
@@ -47,8 +45,7 @@ export function faceColoredGeometry(
   indexed.setAttribute('position', new BufferAttribute(mesh.positions, 3))
   indexed.setAttribute('normal', new BufferAttribute(mesh.normals, 3))
   indexed.setIndex(new BufferAttribute(mesh.indices, 1))
-  // every face gets its own three corners, so a face's color stops at its
-  // edges instead of blending into the neighbors it shares vertices with
+  // every face gets its own corners, so its color stops at its edges
   const geometry = indexed.toNonIndexed()
   geometry.setAttribute(
     'color',
@@ -57,8 +54,7 @@ export function faceColoredGeometry(
   return geometry
 }
 
-// each face's color on all three of its corners. three reads vertex colors as
-// linear and the generator's are srgb, so they get converted on the way
+// three reads vertex colors as linear, and the generator's are srgb
 function cornerColors(faceColors: Float32Array) {
   const color = new Color()
   const corners = new Float32Array(faceColors.length * 3)

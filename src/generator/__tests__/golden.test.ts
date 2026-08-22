@@ -5,13 +5,10 @@ import type { IslandParams } from '../params'
 import { loadIslandRecord } from '../record'
 import { GENERATOR_VERSION } from '../version'
 
-// these hashes only ever change together with a GENERATOR_VERSION bump, and
-// HASHED_AT_VERSION moves along with it. one failing without a bump means
-// stored islands would rebuild differently
+// change these only with a GENERATOR_VERSION bump, moving HASHED_AT_VERSION too
 const HASHED_AT_VERSION = 3
 
-// written out rather than taken from DEFAULT_PARAMS, which can change without
-// a bump since a stored record keeps its own params
+// literals, since DEFAULT_PARAMS can change without a version bump
 const BASE: IslandParams = {
   footprintRadius: 6,
   footprintIrregularity: 0.35,

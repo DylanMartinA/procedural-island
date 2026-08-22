@@ -11,8 +11,7 @@ import { createRng, type Rng } from '../random'
 const BASE_RADIUS = DEFAULT_PARAMS.footprintRadius
 const SEEDS = [1, 2, 3, 42, 1000]
 
-// unstretched and without lobes, so the radius at each angle comes from the
-// noise alone
+// unstretched and without lobes, so the radius comes from the noise alone
 function outlineFor(seed: number, irregularity: number, pointCount: number) {
   return generateFootprint(createRng(seed), {
     ...DEFAULT_PARAMS,
@@ -101,8 +100,7 @@ describe('generateFootprint', () => {
 
   it('floors radii at the minimum when irregularity is high', () => {
     const all = SEEDS.flatMap((seed) => radii(seed, 3))
-    // lands on the floor rather than just above it, so the clamp is what's
-    // being tested here
+    // lands on the floor, so this is testing the clamp
     expect(Math.min(...all)).toBeCloseTo(BASE_RADIUS * MIN_RADIUS_FRACTION, 9)
     expect(Math.max(...all)).toBeLessThanOrEqual(BASE_RADIUS * 4 + 1e-9)
   })
@@ -223,8 +221,7 @@ describe('footprint shapes', () => {
         const next = outline[(index + 1) % count]
         const cross = point.x * next.y - point.y * next.x
         const step = Math.atan2(cross, point.x * next.x + point.y * next.y)
-        // strictly increasing, and less than half a turn so the fans built
-        // on it wind the right way
+        // strictly increasing, and under half a turn so fans wind right
         expect(step, `seed ${seed}`).toBeGreaterThan(0)
         expect(step, `seed ${seed}`).toBeLessThan(Math.PI)
         turned += step

@@ -13,8 +13,7 @@ const SEEDS = [1, 2, 3, 42, 1000]
 const POINT_COUNT = DEFAULT_PARAMS.footprintPoints
 // wide enough for several tips
 const LARGE_PARAMS = { ...DEFAULT_PARAMS, footprintRadius: 12 }
-// notched enough that some sectors have little room for a tip, though most
-// islands still keep several
+// notched enough that some sectors have little room for a tip
 const JAGGED_PARAMS = {
   ...DEFAULT_PARAMS,
   footprintRadius: 14,
@@ -65,8 +64,7 @@ describe('underside', () => {
       expect(tips.length).toBeGreaterThan(1)
       expect(hubDepth).toBeGreaterThan(depths[depths.length - 1])
       for (const tip of tips) expect(tip.depth).toBeGreaterThan(hubDepth!)
-      // in order around the last ring once, a sector of at least two edges
-      // each
+      // in order round the last ring once, with at least two edges a sector
       const sectorSizes = tips.map((tip, index) => {
         const next = tips[(index + 1) % tips.length]
         return (next.firstPoint - tip.firstPoint + POINT_COUNT) % POINT_COUNT
@@ -79,8 +77,7 @@ describe('underside', () => {
   })
 
   it('adds tips as the island gets bigger', () => {
-    // the footprint scales straight up with the radius for a given seed, so
-    // the count can only go up along these
+    // the footprint scales with the radius, so counts only go up
     const radii = [2, 6, 8, 12, 16]
     for (const seed of SEEDS) {
       const counts = radii.map((footprintRadius) => {
@@ -118,8 +115,7 @@ describe('underside', () => {
   })
 
   it('faces every triangle under the last ring straight down', () => {
-    // then the tips and the hub make one sheet hanging off the last ring, which
-    // can't pass through itself. validation can't see that
+    // the tips and hub's sheet can't cross itself, which validation misses
     const islands = SEEDS.flatMap((seed) => [
       buildIsland(seed),
       buildIsland(seed, LARGE_PARAMS),

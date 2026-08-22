@@ -1,7 +1,6 @@
 type Entry = { value: number; key: number; order: number }
 
-// binary heap. pops the smallest key, and among equal keys the one pushed
-// first
+// binary heap. ties pop in the order they were pushed
 export function createMinQueue() {
   const entries: Entry[] = []
   let pushed = 0

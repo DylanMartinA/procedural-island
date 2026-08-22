@@ -2,41 +2,34 @@ import type { Vec3 } from '../generator/placement'
 import type { Rng } from '../generator/random'
 import { FLOCK_STEP, MODES, type Flock } from './flock'
 
-// the share of the flock that starts out in the trees, as far as there are
-// perches to go round
+// share of the flock that starts in the trees, as far as the perches go round
 const START_PERCHED = 0.5
-// seconds a bird sits before it takes off, and flies before it looks for a
-// perch to land on
+// seconds sat before taking off, and flown before looking for a perch
 const SIT_TIME = { min: 8, max: 40 }
 const FLIGHT_TIME = { min: 10, max: 40 }
-// world units a second up and forward a bird climbs out at, and how hard it
-// gets pulled toward that for each unit a second it's off
+// world units a second up and forward a climb goes, and the pull toward it
 const CLIMB = 1.6
 const CLIMB_FORWARD = 0.9
 const CLIMB_PULL = 3
 // seconds it climbs for at least, so it's up to speed when it joins the flock
 const CLIMB_TIME = 1
-// world units round a bird taking off on its own that others sat might go
-// with it, the chance each one does, and how many seconds after it
+// world units round a lone take-off others may follow, chance, delay
 const FOLLOW_RADIUS = 3
 const FOLLOW_CHANCE = 0.5
 const FOLLOW_DELAY = { min: 0.1, max: 0.8 }
 // the most radians to either side of its leader's way a follower heads off
 const FOLLOW_SPREAD = 0.3
-// world units a second a bird comes in to land at, slowing by the second
-// for each unit closer once it's near, down to the last
+// world units a second coming in, slowing per unit closer, down to the last
 const LAND_SPEED = 2
 const SLOWING = 1.5
 const TOUCHDOWN_SPEED = 0.15
 // how steeply it comes down onto its perch, height for each unit across
 const GLIDE = 2
-// how hard it gets pulled toward the way it wants to go, for each unit a
-// second it's off
+// pull toward the way it wants to go, per unit a second it's off
 const LAND_PULL = 4
 // world units from its perch it settles at
 const SETTLE_DISTANCE = 0.05
-// world units a second across it has to be moving for its heading to be
-// worth taking from that
+// world units a second across it needs before its heading follows its velocity
 const TURNING_SPEED = 0.3
 
 export type Perching = {
@@ -46,18 +39,15 @@ export type Perching = {
   takenBy: Int32Array
   // per bird, the perch it's on, -1 for none
   perchOf: Int32Array
-  // per bird, radians round y from +z, the way it faces on its perch and
-  // heads off from it, or last flew coming in to land
+  // radians round y from +z, the way it faces sat, sets off, or last flew in
   headings: Float32Array
-  // per bird, seconds until a perched bird takes off, a climbing one has
-  // climbed for long enough, or a flying one goes looking for a perch
+  // seconds until it takes off, is done climbing, or looks for a perch
   timers: Float32Array
   // per bird, the one it's about to take off after, -1 if it'll go on its own
   leaders: Int32Array
 }
 
-// some of the flock starts out sat on perches picked at random. the birds
-// that are there come first
+// the birds that start out perched come first
 export function createPerching(
   flock: Flock,
   perches: Vec3[],
@@ -74,8 +64,7 @@ export function createPerching(
   let active = 0
   for (const mode of flock.modes) if (mode !== MODES.gone) active++
   const perched = Math.min(Math.round(active * START_PERCHED), perches.length)
-  // started part way through, so the first ones don't all wait out the
-  // shortest sit or flight
+  // started part way through, so the first ones don't all go at once
   for (let bird = 0; bird < flock.count; bird++) {
     if (bird < perched) {
       settle(flock, perching, bird, pickFreePerch(perching, rng))
@@ -87,8 +76,6 @@ export function createPerching(
   return perching
 }
 
-// climbing birds pulled up and forward the way they faced on the perch, and
-// landing ones in to theirs
 export function steerPerching(flock: Flock, perching: Perching) {
   const { count, modes, velocities, steering } = flock
   const wanted = [0, 0, 0]
@@ -108,12 +95,7 @@ export function steerPerching(flock: Flock, perching: Perching) {
   }
 }
 
-// in at the bottom of the flock's band, then down a cone round the perch
-// steep enough to stay over the ground by the trees. birds set off from the
-// flock, up over the island's top, and from anywhere above the cone a
-// straight line in stays above it, so nothing has to push them off the
-// island. the flock's push would, since it takes everything under the top
-// as solid
+// down a cone round the perch, since the flock's push treats the top as solid
 function steerLanding(
   flock: Flock,
   perching: Perching,
@@ -149,9 +131,6 @@ function steerLanding(
   }
 }
 
-// perched birds take off once they've sat long enough, climbing ones join
-// the flock once they're up at its heights, flying ones go looking for a
-// perch now and then, and landing ones settle once they're on it
 export function updatePerching(flock: Flock, perching: Perching, rng: Rng) {
   const { count, modes, positions, home } = flock
   const { timers, perches, perchOf } = perching
@@ -197,9 +176,7 @@ function pickFreePerch({ takenBy }: Perching, rng: Rng) {
   return free.length === 0 ? -1 : free[rng.int(0, free.length - 1)]
 }
 
-// the trees changed under the birds. a tree that's still there keeps the
-// bird on it or coming in to it, a new one is a free perch, and a bird whose
-// tree went climbs back out, sat or halfway down to it
+// birds stay on trees that stay, and climb out where their tree went
 export function movePerches(flock: Flock, perching: Perching, perches: Vec3[]) {
   const moved = new Float32Array(perches.flatMap(({ x, y, z }) => [x, y, z]))
   // the same tree's top comes out the same at any density
@@ -237,8 +214,7 @@ export function joinFlock(
   perching.timers[bird] = rng.range(FLIGHT_TIME.min, FLIGHT_TIME.max)
 }
 
-// a bird going on its own sometimes takes a few sat near it along, and
-// they head off its way
+// a lone take-off sometimes takes a few sat nearby along, heading off its way
 function takeOff(flock: Flock, perching: Perching, bird: number, rng: Rng) {
   const { count, modes, positions } = flock
   const { leaders, headings, timers } = perching

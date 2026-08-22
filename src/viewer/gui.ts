@@ -69,16 +69,14 @@ export function createPanel(
 ) {
   const gui = new GUI({ title: 'island' })
 
-  // only a min, since lil-gui makes anything with both ends a slider and four
-  // billion steps doesn't work as one. the top end gets enforced here instead
+  // min only, since both ends make lil-gui a slider. the max is enforced below
   const seedField = gui.add(view, 'seed').min(0).step(1)
   seedField.onChange((seed: number) => {
     if (seed > MAX_SEED) seedField.setValue(MAX_SEED)
   })
   const actions = { randomSeed: () => seedField.setValue(randomSeed()) }
   gui.add(actions, 'randomSeed').name('random seed')
-  // the grid starts at the seed above, so the seed field and random seed page
-  // through it
+  // the grid starts at the seed above, so seed and random seed page through it
   gui.add(view, 'compare').name('compare seeds')
 
   // sliders run over the same ranges clampParams enforces

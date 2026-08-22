@@ -1,33 +1,24 @@
 import { averageRadius, type Point2 } from './footprint'
 
-// a tip for every this much average radius. at the defaults all but a few
-// lobed islands keep one, and at the biggest radius they get four or five
+// a tip for every this much average radius
 const RADIUS_PER_TIP = 3.5
-// how far out a tip sits, as a share of the furthest it could go before part
-// of its fan would fold back over itself
+// as a share of the furthest it could go before its fan folds back over itself
 const TIP_SPREAD = 0.6
-// closest a tip can come to the hub or to the next tip, as a share of the last
-// ring's average radius. on jagged rings some sectors have hardly any room
-// and their tips clumped up around the hub. at the defaults this almost never
-// costs a tip
+// as a share of the last ring's average radius, so tips don't clump at the hub
 const TIP_ROOM = 0.15
-// share of the drop from the last ring to full depth that noise can take off
-// a tip, so they don't all hang to the same line
+// share of the drop below the last ring that noise can take off a tip
 const TIP_SHORTENING = 0.4
-// where the hub sits between the last ring and full depth. above even the
-// shortest tip, so each one still comes to a point of its own
+// above even the shortest tip, so each still comes to a point of its own
 const HUB_DROP = 0.3
 
 export type Tip = {
   point: Point2
   depth: number
-  // the last ring point its sector starts at. a sector runs on to the next
-  // tip's first point, so neighboring sectors share their end points
+  // last ring point its sector starts at, shared with the sector before
   firstPoint: number
 }
 
-// how many tips an island of this average radius gets if they fit. every
-// sector needs a point between its ends to aim its tip at
+// every sector needs a point between its ends to aim its tip at
 export function plannedTipCount(radius: number, pointCount: number) {
   return Math.min(
     Math.max(Math.floor(radius / RADIUS_PER_TIP), 1),
@@ -35,10 +26,7 @@ export function plannedTipCount(radius: number, pointCount: number) {
   )
 }
 
-// one fewer each time they don't fit. the rings were already laid out for
-// several though, so an island that ends up with one still has its tip
-// hanging from the higher, wider last ring. depth is the full depth below the
-// rim, where a lone tip hangs
+// one fewer each time they don't fit, with the rings still laid out for several
 export function hangTips(
   lastRing: Point2[],
   lastDepth: number,
@@ -65,8 +53,7 @@ export function hangTips(
   return { tips: [{ point: { x: 0, y: 0 }, depth, firstPoint: 0 }] }
 }
 
-// the hub is straight below the center, so a tip's distance from the center
-// is how much room it has from the hub
+// the hub's below the center, so distance from the center is room from the hub
 function crowded(tips: Omit<Tip, 'depth'>[], room: number) {
   return tips.some((tip, index) => {
     const next = tips[(index + 1) % tips.length].point
@@ -75,9 +62,7 @@ function crowded(tips: Omit<Tip, 'depth'>[], room: number) {
   })
 }
 
-// sectors of as near equal a share of the last ring as the point count allows,
-// the first one centered on the point reaching furthest out, so a long or
-// lobed island hangs its tips under its long ends
+// the first sector centered on the furthest point, so tips hang under long ends
 function placeTips(lastRing: Point2[], tipCount: number) {
   const pointCount = lastRing.length
   let furthest = 0
@@ -99,20 +84,12 @@ function placeTips(lastRing: Point2[], tipCount: number) {
   return tips
 }
 
-// on the way out to the sector's middle point, which keeps it strictly between
-// the sector's ends seen from the center. the hub's triangles need that. the
-// fan's triangles each need the tip on the inner side of their ring edge's
-// line, and the center is on the inner side of every one, since the ring is
-// one radius per angle. so it goes a share of the way along to the first of
-// those lines it would cross. the nearest line in any direction was too strict:
-// on jagged rings an edge down a notch can point almost at the center, and its
-// line pinned the tips there in a clump
+// a share of the way out to the first ring edge line it would cross
 function tipPoint(lastRing: Point2[], firstPoint: number, sectorSize: number) {
   const pointCount = lastRing.length
   const middle =
     lastRing[(firstPoint + Math.floor(sectorSize / 2)) % pointCount]
-  // as a fraction of the way to the middle point. the two edges meeting there
-  // stop it at 1 anyway
+  // a fraction of the way to the middle point
   let reach = 1
   for (let step = 0; step < sectorSize; step++) {
     const start = lastRing[(firstPoint + step) % pointCount]

@@ -5,31 +5,24 @@ import { createRng, RNG_STREAMS, streamSeed, type Rng } from './random'
 import type { River } from './river'
 import { riverLevels } from './water'
 
-// world units under the rim where the falls have faded out, and down them
-// between rows of vertices
+// world units under the rim where falls are gone, and between rows
 export const FALL_DISTANCE = 6
 const ROW_SPACING = 0.25
-// shares of the way down where it starts fading, and of its width it's lost
-// by the bottom
+// share of the way down it starts fading, and of its width lost by the bottom
 const FADE_START = 0.4
 const THINNING = 0.6
-// per fall, and world units in and out from it the cloud reaches where it
-// starts fading, twice that at the bottom
+// per fall, and world units the cloud reaches round where the fade starts
 const MIST_POINTS = 60
 const MIST_DEPTH = 0.3
-// world units it runs down the cliff before leaving it, and how far off the
-// cliff it keeps while on it
+// world units down the cliff before leaving it, and kept off it meanwhile
 const WALL_DROP = 0.75
 const WALL_GAP = 0.05
-// world units it swings out from the cliff after leaving it, and how far it
-// drops while it does
+// world units it swings out from the cliff, and drops while it does
 const SWING_OUT = 0.8
 const SWING_DROP = 1.5
-// world units sideways past the ribbon's edges that still count when keeping
-// it off the island, for the little its middle drifts from row to row
+// world units past the edges that count, for the middle's drift between rows
 const SPAN_MARGIN = 0.1
-// world units it can be pushed off the cliff while still on it before it's
-// narrowed, and the shares of the river's width it's narrowed to in turn
+// world units it can be pushed off the cliff before it's narrowed, then widths
 const MAX_CLIFF_PUSH = 0.25
 const NARROWINGS = [0.75, 0.5]
 
@@ -42,9 +35,7 @@ export type Waterfalls = MeshArrays & {
   mist: Float32Array
 }
 
-// a ribbon hanging off the rim where each river runs out over it, as wide as
-// the river there, or undefined with no river or no flow. seed is the
-// island's, the mist has a stream of its own
+// undefined with no river or no flow. the mist has a stream of its own
 export function buildWaterfalls(
   island: IslandMesh,
   seed: number,
@@ -70,8 +61,7 @@ export function buildWaterfalls(
   }
 }
 
-// a pair of vertices per row, either side of the middle along the rim. wound
-// to face out from the island
+// a pair of vertices per row either side of the middle, wound to face out
 function addFall(
   island: IslandMesh,
   river: River,
@@ -103,11 +93,7 @@ function addFall(
     return { x: cliff.outwardX * out, y: top - drop, z: cliff.outwardZ * out }
   }
 
-  // the cliff under the outlet curves away from a flat ribbon, but the rim
-  // and rings either side of it can bulge out past it, and so can ledges and
-  // tips further down. each row gets pushed out along the way the ribbon
-  // faces until it clears everything between the rows either side of it,
-  // and once out it doesn't come back in
+  // each row pushed out until it clears the island near it, never back in
   const across = { x: acrossUnitX, z: acrossUnitZ }
   const facing = { x: acrossUnitZ, z: -acrossUnitX }
   const rows = Math.round(FALL_DISTANCE / ROW_SPACING)
@@ -142,8 +128,7 @@ function addFall(
     })
     return { halfWidths, middles, cliffPush }
   }
-  // a cove round the outlet can close in on a ribbon as wide as the river,
-  // and clearing its sides would leave the falls hanging well off the rim
+  // a cove can close in on a full-width ribbon and leave it hanging off
   let placed = placeRows(1)
   for (const narrowing of NARROWINGS) {
     if (placed.cliffPush <= MAX_CLIFF_PUSH) break
@@ -194,9 +179,7 @@ type Slab = {
   facing: { x: number; z: number }
 }
 
-// how far along facing the island reaches between two heights, counting
-// only what's within span of middle along across. each triangle is clipped
-// to that box, and being flat its furthest point is a corner of what's left
+// how far along facing the island reaches between two heights, within span
 function islandReach(
   island: IslandMesh,
   heightRanges: Float32Array,
@@ -230,8 +213,7 @@ function islandReach(
   return furthest
 }
 
-// the lowest and highest corner of each triangle, so the ones nowhere near a
-// row's heights can be skipped before clipping
+// each triangle's lowest and highest corner, to skip ones far from a row
 function triangleHeightRanges({ positions, indices }: IslandMesh) {
   const ranges = new Float32Array((indices.length / 3) * 2)
   for (let start = 0; start < indices.length; start += 3) {
@@ -262,9 +244,7 @@ function clip(polygon: number[][], inside: (point: number[]) => number) {
   return kept
 }
 
-// the side wall straight down from a rim vertex, through the same point of
-// each underside ring, which all lie out along one direction from the
-// center. outAt gives how far out along it the wall is at a height
+// the wall down from a rim vertex through the same point of each ring
 function cliffUnder(island: IslandMesh, rimVertex: number) {
   const { positions, terrain } = island
   const rimCount = terrain.rimVertexCount
@@ -307,9 +287,7 @@ function cliffUnder(island: IslandMesh, rimVertex: number) {
   }
 }
 
-// how far out from where it left the cliff it's swung by the time it's
-// dropped this much further. it leaves heading straight down and ends up
-// falling straight down again, so there's no kink at either end
+// how far it's swung out after this much more drop, no kink at either end
 function swing(drop: number) {
   const share = Math.min(drop / SWING_DROP, 1)
   return SWING_OUT * share * share * (3 - 2 * share)

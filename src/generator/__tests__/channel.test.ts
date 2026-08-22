@@ -28,8 +28,7 @@ const PARAM_SETS: Record<string, IslandParams> = {
   flat: { ...DEFAULT_PARAMS, plateauHeight: 0 },
 }
 
-// one underside ring well in from the rim, so the side wall runs a long way
-// in under the top
+// one ring far in, so the side wall runs a long way in under the top
 const THIN: IslandParams = {
   ...DEFAULT_PARAMS,
   footprintRadius: 2,
@@ -48,8 +47,7 @@ function heightAt(island: IslandMesh, vertex: number) {
   return island.positions[vertex * 3 + 1]
 }
 
-// every stretch of the river's middle within reach of the point, nearest
-// first
+// stretches of the river's middle within reach of the point, nearest first
 function stretchesNear(point: Point2, middle: Point2[], reach: number) {
   const near: { stretch: number; distance: number }[] = []
   for (let stretch = 0; stretch + 1 < middle.length; stretch++) {
@@ -74,8 +72,7 @@ function stretchesNear(point: Point2, middle: Point2[], reach: number) {
   return near.sort((a, b) => a.distance - b.distance)
 }
 
-// how far the underside sits over the vertex at its spot, if anywhere. the
-// top is the first topTriangleCount triangles, everything after hangs below
+// the underside's height over the vertex, if any. top triangles come first
 function undersideOver(island: IslandMesh, vertex: number) {
   const { positions, indices, terrain } = island
   const { x, y } = pointAt(island, vertex)
@@ -106,8 +103,7 @@ function undersideOver(island: IslandMesh, vertex: number) {
   return highest - heightAt(island, vertex)
 }
 
-// random params the sweep found a second river running along near the rim
-// on, and cutting across a bend in it before the path vertices were kept
+// a second river runs near the rim on these, where it could cut across a bend
 const RIM_HUGGER: IslandParams = {
   footprintRadius: 5.350183614064008,
   footprintIrregularity: 0.5404979237355292,
@@ -155,7 +151,6 @@ function crossesRim(island: IslandMesh, path: number[]) {
   return false
 }
 
-// every river on each island, with the island it's on
 function riversOn(seeds: number[], params: IslandParams) {
   return seeds.flatMap((seed) => {
     const island = generateIsland(seed, params)
@@ -236,8 +231,7 @@ describe('river channels', () => {
             if (onPath.has(vertex)) continue
             const near = stretchesNear(pointAt(island, vertex), middle, width)
             if (near.length === 0) continue
-            // where the river doubles back, the ground between the two arms
-            // is bank to both and can sit under the higher one's bed
+            // doubled back, the ground between can sit under the higher bed
             const stretches = near.map(({ stretch }) => stretch)
             if (Math.max(...stretches) - Math.min(...stretches) >= 3) continue
             // the lower end of the stretch, the bed's lowest along it
@@ -333,8 +327,7 @@ describe('river channels', () => {
         const island = generateIsland(seed, { ...DEFAULT_PARAMS, riverDepth })
         return island.rivers.map(({ path }) => heightAt(island, path[0]))
       })
-      // by the difference in depth, unless the floor easing the bed out to
-      // the rim is what holds it up there
+      // by the depth difference, unless the floor easing it out holds it
       shallow.forEach((source, river) => {
         const deeper = source - deep[river]
         expect(deeper, `seed ${seed}`).toBeGreaterThan(0)

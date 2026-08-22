@@ -86,8 +86,7 @@ describe('validateMesh', () => {
 
 const PARAM_KEYS = Object.keys(PARAM_RANGES) as (keyof IslandParams)[]
 
-// anywhere inside the clamp ranges, so clamping itself only has the height
-// noise cap left to do
+// inside the clamp ranges, so clamping only has the noise cap left to do
 function randomParams(rng: Rng) {
   const params = { ...DEFAULT_PARAMS }
   for (const key of PARAM_KEYS) {

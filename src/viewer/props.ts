@@ -4,9 +4,7 @@ import { createIslandMaterial, faceColoredGeometry } from './island'
 
 const UP = new Vector3(0, 1, 0)
 
-// everything standing on the island, one instanced mesh per prop variant so a
-// whole island's worth is a handful of draws. its own object next to the
-// island's mesh, so it can be rebuilt without touching the island
+// one instanced mesh per variant, apart from the island so it rebuilds alone
 export function createPropsLayer() {
   const group = new Group()
   // the same flat shaded face colors as the island

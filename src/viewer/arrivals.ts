@@ -2,52 +2,34 @@ import type { Rng } from '../generator/random'
 import { FLOCK_STEP, MODES, steerClear, type Flock } from './flock'
 import { joinFlock, type Perching } from './perching'
 
-// the most birds an island can be given, leaving the rest of the flock's
-// room for the ones on their way in or out
+// the most birds an island can be given, leaving the flock room for travelers
 export const MAX_POPULATION = 30
-// seconds a bird stays round the island on average at the usual activity,
-// once the numbers have settled at the target. birds arrive at the target's
-// worth each stay, and
-// leave faster the more of them there are, with the square of it, so the
-// two match at the target and pull back toward it from either side
+// average seconds a bird stays at the target. leaving scales with count squared
 const STAY = 120
-// an island holds no more birds than it has trees for, but even a bare one
-// is passed through by about this many
+// trees cap the birds, but even a bare island gets about this many passing
 const PASSING = 0.5
-// the chance a bird that's just arrived goes straight to a perch, if
-// there's one free, rather than flying round with the flock first
+// the chance a new arrival heads straight for a free perch
 const LAND_ON_ARRIVAL = 0.5
-// world units a second a bird travels away at, how much of that it climbs
-// by, and how hard it gets pulled round onto that for each unit a second
-// it's off
+// world units a second traveling, the share of it climbed, and the pull onto it
 const TRAVEL_SPEED = 2.5
 const TRAVEL_CLIMB = 0.3
 const TRAVEL_PULL = 1.5
-// world units from the camera a traveling bird starts to fade, and has gone
-// by, about a third and then 60% of the way into the viewer's fog. at 150
-// and 200, where the fog had all but hidden them, they flew a long way out
-// before they went. measured from the island's middle instead, they faded in
-// plain view once it was zoomed out
+// world units from the camera a traveling bird starts to fade, and is gone by
 export const FADE_FROM = 80
 export const FADE_TO = 120
 
 export type Arrivals = {
   // per bird, how much of it shows, from 0 to 1
   fades: Float32Array
-  // how many birds the island would have round it, give or take, if it had
-  // the trees for them. like treeDensity and the water's flow, a hook for
-  // Elaris's growth stages: an island could draw more birds as it grows
+  // birds round the island, give or take, trees allowing. a growth-stage hook
   population: number
   // how often birds come and go, as a share of the usual. at 0 nobody does
   activity: number
-  // where the camera is, in the flock's own space. the island's middle until
-  // the viewer says otherwise
+  // the camera in the flock's space, the island's middle till the viewer says
   viewer: { x: number; y: number; z: number }
 }
 
-// with as many birds already on their way in as there would be at the
-// target's rate of arrivals, spread along the way, so the island doesn't
-// thin out waiting for the first of them to get there
+// starts with arrivals already on the way, so the island doesn't thin out first
 export function createArrivals(
   flock: Flock,
   perching: Perching,
@@ -73,9 +55,7 @@ export function createArrivals(
   return arrivals
 }
 
-// leaving birds head straight out from the island's middle and climb a
-// little, arriving ones straight in toward the middle of the flock's
-// heights, both keeping clear of the island and its falls
+// leaving birds head straight out and climb, arriving ones in to the flock
 export function steerArrivals(flock: Flock) {
   const { count, modes, positions, velocities, steering, home } = flock
   for (let bird = 0; bird < count; bird++) {
@@ -97,10 +77,6 @@ export function steerArrivals(flock: Flock) {
   }
 }
 
-// now and then a bird that's gone comes back and a flying one sets off,
-// each fading as it comes in from a way off or gets out there. an arriving one
-// joins the flock or comes in to land once it's in among it, and a leaving
-// one goes once it's out there
 export function updateArrivals(
   flock: Flock,
   perching: Perching,
@@ -110,9 +86,7 @@ export function updateArrivals(
   const { count, modes, positions, velocities, home } = flock
   const { fades, activity, viewer } = arrivals
   const target = targetOf(arrivals, perching)
-  // with the camera pulled back far enough that the flock's out there itself,
-  // the fade moves out past the far side of it, or birds would fade while
-  // still round the island
+  // with the camera far back, the fade moves past the flock so none fade in it
   const viewerDistance = Math.hypot(viewer.x, viewer.y, viewer.z)
   const fadeFrom = Math.max(
     FADE_FROM,
@@ -126,18 +100,15 @@ export function updateArrivals(
     if (mode !== MODES.gone && mode !== MODES.leaving) staying++
     if (mode === MODES.arriving) staying--
   }
-  // one at a time, so the chance of any one coming or going this step is
-  // the chance of one of them doing it
+  // one at a time, so the rate is the chance of one coming this step
   if (rng.next() < ((target * activity) / STAY) * FLOCK_STEP) {
     const bird = modes.indexOf(MODES.gone)
-    // that far out past the camera is at least that far from it, whichever
-    // way
+    // that far past the camera is at least that far from it, whichever way
     if (bird !== -1) arrive(flock, bird, fadeTo + viewerDistance, rng)
   }
   const leaving =
     target === 0 ? Infinity : (staying * staying * activity) / (target * STAY)
-  // only a flying bird can set off, so one that's sat is left to take off
-  // first
+  // only a flying bird sets off, so a sat one takes off first
   if (activity > 0 && flying > 0 && rng.next() < leaving * FLOCK_STEP) {
     let pick = rng.int(0, flying - 1)
     for (let bird = 0; bird < count; bird++) {
@@ -161,8 +132,7 @@ export function updateArrivals(
       fades[bird] = 0
       velocities.fill(0, bird * 3, bird * 3 + 3)
     } else if (mode === MODES.arriving && out <= home.outer) {
-      // 1 by now anyway unless it's been pushed up over the flock's heights,
-      // and it isn't worked out again till the bird leaves
+      // 1 by now unless pushed over the flock, and not worked out again
       fades[bird] = 1
       joinFlock(flock, perching, bird, rng)
       if (rng.next() < LAND_ON_ARRIVAL) perching.timers[bird] = 0
@@ -174,8 +144,7 @@ function targetOf({ population }: Arrivals, { takenBy }: Perching) {
   return Math.min(population, Math.max(takenBy.length, PASSING))
 }
 
-// out from the island's middle in some direction, at the flock's heights,
-// heading in
+// out from the middle at the flock's heights, heading in
 function arrive(flock: Flock, bird: number, out: number, rng: Rng) {
   const { positions, velocities, modes, home } = flock
   const angle = rng.range(0, Math.PI * 2)

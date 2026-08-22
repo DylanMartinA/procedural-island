@@ -11,8 +11,7 @@ const BANK_WIDTH = 2
 const MIN_BED_SLOPE = 0.02
 
 export type Channel = {
-  // top vertices down the middle of the channel, ending on the path's last
-  // vertex on the rim
+  // top vertices down the channel's middle, ending on the rim
   centerline: number[]
   // per station, its own vertex and whichever of its banks were kept
   crossSections: number[][]
@@ -20,10 +19,7 @@ export type Channel = {
 
 export type ChannelPoints = { points: Point2[]; channels: Channel[] }
 
-// stations every half width along each path, rounded off, with a bank point
-// either side of each. the top's own points in the way are dropped, so none
-// end up right next to the new ones. each channel's points go in after the
-// last one's
+// stations every half width with a bank point each side
 export function addChannelPoints(
   points: Point2[],
   paths: number[][],
@@ -38,9 +34,7 @@ export function addChannelPoints(
     )
     const outlet = points[path[path.length - 1]]
     const middle = cutHairpins([...clear, outlet], 2 * halfWidth)
-    // stations too close to the rim get dropped, and where the river runs
-    // along near it, what's left can cut across a bend in the outline. the
-    // path's own vertices are joined by edges of the top, so they never can
+    // trimmed stations can cut across a bend. path vertices never can
     if (!crossesOutline(middle, footprint)) return middle
     return cutHairpins(
       path.map((vertex) => points[vertex]),
@@ -123,8 +117,7 @@ function crossesOutline(polyline: Point2[], outline: Point2[]) {
   return false
 }
 
-// where the river doubles back to within a width of itself, the two
-// stretches' beds would overlap. the loop between them gets cut off
+// where it doubles back within a width, the loop between gets cut off
 function cutHairpins(middle: Point2[], width: number) {
   const kept: Point2[] = []
   let index = 0
@@ -146,10 +139,7 @@ export function channelReach(halfWidth: number) {
   return halfWidth + BANK_WIDTH * halfWidth
 }
 
-// everything across the channel goes down to the bed, and the ground past
-// the banks eases down to meet it. that takes the rim too where the river
-// runs out over it, notched to outletDepth under its usual level. banks is
-// per centerline vertex, the lowest ground the channel was cut into there
+// cut to the bed with eased banks, and the rim notched where it runs out
 export function carveChannel(
   heights: number[],
   points: Point2[],
@@ -161,9 +151,7 @@ export function carveChannel(
   const middle = centerline.map((vertex) => points[vertex])
   const bankReach = channelReach(halfWidth)
   const nearest = points.map((point) => nearestOnPolyline(point, middle))
-  // per station, across the channel and out over both banks. a bed under
-  // all of it leaves the eased banks rising from it on both sides, even where
-  // the river runs across a slope
+  // a bed under it all leaves banks rising both sides, even on a slope
   const lowest = crossSections.map((section) =>
     Math.min(...section.map((vertex) => heights[vertex])),
   )
@@ -190,11 +178,7 @@ export function carveChannel(
   return { heights: carved, banks: [...lowest, 0] }
 }
 
-// one per centerline vertex, at least depth under the lowest ground at each
-// station and always dropping toward the outlet. the floor keeps it from
-// dropping past the outlet before it gets there. it stays under the lowest
-// ground met so far and runs down to the outlet's level, which is under the
-// rim
+// at least depth under the lowest ground so far, always dropping to the outlet
 function bedLevels(
   lowest: number[],
   points: Point2[],
@@ -221,11 +205,7 @@ function bedLevels(
   return [...levels, outletLevel]
 }
 
-// stations along a straight stretch line up exactly, and one landing on an
-// edge between two points already in leaves a triangle with no area. banks
-// either side break those up, but where none fit there's nothing to. the
-// edge the station lies on gets flipped, splitting the triangle across it
-// instead
+// a station on an edge between in-line points makes a flat triangle
 export function flipFlatTriangles(points: Point2[], triangles: Triangle[]) {
   const result = triangles.map((triangle): Triangle => [...triangle])
   result.forEach((triangle, index) => {

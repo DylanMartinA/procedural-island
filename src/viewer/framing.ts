@@ -9,9 +9,7 @@ import {
 // a little room so the box doesn't run right up to the edges of the screen
 const MARGIN = 1.05
 
-// keeps the direction the camera looks at target from, and moves it in or out
-// along that until every corner of the box is on screen. target moves to the
-// box's center
+// moves the camera along its view line until the box fits, aimed at its center
 export function frameBox(
   camera: PerspectiveCamera,
   target: Vector3,
@@ -19,8 +17,7 @@ export function frameBox(
 ) {
   const center = box.getCenter(new Vector3())
   const back = camera.position.clone().sub(target).normalize()
-  // turned the same from anywhere along that line, so one unit out is enough
-  // to find which way is right and up on screen
+  // one unit out along that line is enough to find screen right and up
   camera.position.copy(center).add(back)
   camera.lookAt(center)
   const toView = camera.quaternion.clone().invert()
@@ -39,8 +36,7 @@ export function frameBox(
   distance *= MARGIN
   camera.position.copy(center).addScaledVector(back, distance)
   target.copy(center)
-  // a grid of the biggest islands the params allow reaches past the starting
-  // far plane, which would cut off its back rows
+  // a grid of the biggest islands reaches past the starting far plane
   const farthest = distance + box.getBoundingSphere(new Sphere()).radius
   if (farthest > camera.far) {
     camera.far = farthest

@@ -1,19 +1,14 @@
 import type { Water } from '../generator/water'
 import type { Waterfalls } from '../generator/waterfall'
 
-// world units. the deepest a ripple dips the surface, one ripple to the next
-// down the river, and how far down it they run each second
+// world units: a ripple's depth, ripple to ripple, and travel a second
 const RIPPLE_DEPTH = 0.04
 const RIPPLE_LENGTH = 0.9
 const RIPPLE_SPEED = 0.5
 
-// ripples running downstream. every vertex dips on a wave that travels down
-// the river by its distance along it, and with flat shading the tilted faces
-// catch the light as the ripples pass. they only ever dip, so the water never
-// rises over the level it was built at
+// they only ever dip, so the water never rises over the level it was built at
 export function createRipples(water: Water) {
-  // its own copy to move about, the water's positions stay where they were
-  // built
+  // its own copy, so the water's built positions stay put
   const moving = new Float32Array(water.positions)
 
   function at(seconds: number) {
@@ -34,14 +29,12 @@ export function createRipples(water: Water) {
   return { positions: moving, at }
 }
 
-// world units from one streak down the falls to the next, how fast they
-// fall, and the share of the falls' alpha a streak takes out
+// world units between streaks, their speed, and the alpha share they take
 const STREAK_LENGTH = 1.2
 const STREAK_SPEED = 2.5
 const STREAK_STRENGTH = 0.35
 
-// fainter bands sliding down the falls. only the alpha moves, the ribbon
-// stays put. white vertex colors with the alpha in the fourth channel
+// only the alpha moves, in the vertex colors' fourth channel
 export function createStreaks(waterfalls: Waterfalls) {
   const { positions, alphas } = waterfalls
   const colors = new Float32Array(alphas.length * 4).fill(1)
@@ -59,18 +52,15 @@ export function createStreaks(waterfalls: Waterfalls) {
   return { colors, at }
 }
 
-// seconds for a puff of mist to come and go, and world units it rises and
-// spreads while it does
+// seconds a puff comes and goes in, and world units it rises and spreads
 const MIST_PERIOD = 4
 const MIST_RISE = 0.4
 const MIST_SPREAD = 0.3
-// spread the points' phases and directions round evenly without any two
-// lining up
+// spreads phases and directions evenly without any two lining up
 const GOLDEN_RATIO = 0.6180339887
 const GOLDEN_ANGLE = 2.3999632297
 
-// each point drifts up and out from where it was put and fades in and back
-// out, over and over, all of them out of step
+// each point drifts up and out, fading in and out, all out of step
 export function createDriftingMist(mist: Float32Array) {
   const count = mist.length / 3
   const positions = new Float32Array(mist)

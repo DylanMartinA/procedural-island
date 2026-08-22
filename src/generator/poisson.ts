@@ -1,14 +1,10 @@
 import { footprintRadiusAt, type Point2 } from './footprint'
 import type { Rng } from './random'
 
-// candidates tried around a sample before it's dropped from the active list,
-// the number from bridson's paper
+// candidates per sample before it's retired, the number from Bridson's paper
 const ATTEMPTS = 30
 
-// bridson's poisson disk sampling over the inside of the outline: no two
-// samples closer than spacing, and by the end hardly any room left between
-// them for another. the outline has to be one radius per angle around the
-// origin, like the footprint
+// bridson's poisson disk sampling. the outline must be one radius per angle
 export function poissonDisk(outline: Point2[], rng: Rng, spacing: number) {
   let minX = Infinity
   let minY = Infinity
@@ -78,8 +74,7 @@ export function poissonDisk(outline: Point2[], rng: Rng, spacing: number) {
     let placed = false
     for (let attempt = 0; attempt < ATTEMPTS && !placed; attempt++) {
       const angle = rng.range(0, Math.PI * 2)
-      // even over the area of the ring from spacing to twice that out. even in
-      // distance would bunch the candidates toward its inner edge
+      // even over the ring's area, since even in distance bunches them inward
       const distance = Math.sqrt(
         rng.range(spacing * spacing, 4 * spacing * spacing),
       )
@@ -92,7 +87,7 @@ export function poissonDisk(outline: Point2[], rng: Rng, spacing: number) {
       placed = true
     }
     if (placed) continue
-    // the active list's order doesn't matter, so the last one fills the gap
+    // swap-remove. fine for the algorithm, but a port has to match it exactly
     active[slot] = active[active.length - 1]
     active.pop()
   }

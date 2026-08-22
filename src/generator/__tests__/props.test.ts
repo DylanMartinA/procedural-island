@@ -41,8 +41,7 @@ function groundUnder(island: IslandMesh, x: number, z: number) {
   return undefined
 }
 
-// where a mesh point lands, built up as a matrix: scale, yaw round y, then the
-// turn about y cross up that takes y onto up
+// as a matrix: scale, yaw round y, then the turn about y cross up onto up
 function placePoint(point: Vec3, prop: Prop) {
   const cos = Math.cos(prop.yaw)
   const sin = Math.sin(prop.yaw)

@@ -19,8 +19,7 @@ const MIST_COLOR = '#f2f7fb'
 // world units
 const MIST_SIZE = 0.2
 
-// everything water on the island, kept off the island's own mesh. see through
-// enough that the bed shows under it
+// kept off the island's own mesh, and see-through enough that the bed shows
 export function createWaterLayer() {
   const group = new Group()
   const material = new MeshStandardMaterial({
@@ -33,9 +32,7 @@ export function createWaterLayer() {
   const surface = new Mesh(new BufferGeometry(), material)
   group.add(surface)
   let ripples: ReturnType<typeof createRipples> | undefined
-  // seen from behind too, through the gap between it and the cliff. the
-  // vertex colors are white with the falls' alpha, which three picks up from
-  // their fourth channel
+  // double sided to show through the gap at the cliff. alpha is vertex color w
   const fallsMaterial = new MeshStandardMaterial({
     color: FALLS_COLOR,
     transparent: true,

@@ -4,11 +4,9 @@ import type { Waterfalls } from '../generator/waterfall'
 
 // seconds a step covers, so the flock moves the same at any frame rate
 export const FLOCK_STEP = 1 / 60
-// every bird checks every other each step, so this is what keeps a step
-// cheap
+// every bird checks every other each step, so this caps a step's cost
 export const MAX_BIRDS = 80
-// world units. birds within the first count as neighbors, and ones within
-// the second are too close
+// world units: neighbors within the first, too close within the second
 const NEIGHBOR_RADIUS = 2.5
 const SEPARATION_RADIUS = 0.8
 // world units a second
@@ -20,22 +18,18 @@ const ALIGNMENT = 1
 const COHESION = 0.6
 // how hard a bird gets pulled back for each world unit it's strayed
 const HOMING = 1.5
-// the band the flock keeps to, as shares of how far out the rim reaches, and
-// world units over the top of the island
+// shares of the rim's reach, and world units over the island's top
 const BAND_INNER = 0.8
 const BAND_OUTER = 1.5
 const LOWEST = 1
 const HIGHEST = 4
-// world units a bird tries to keep off the island and the falls, how hard
-// it's pushed away for each unit closer than that, and the height of the
-// slices the island gets measured in
+// world units kept off the island and falls, push per unit closer, slice height
 const CLEARANCE = 1
 const AVOIDING = 20
 const SLICE_HEIGHT = 0.5
 // seconds ahead a bird looks for what it's about to fly into
 const LOOK_AHEAD = 0.3
 
-// what each bird is up to
 export const MODES = {
   flying: 0,
   perched: 1,
@@ -47,14 +41,11 @@ export const MODES = {
   arriving: 6,
 }
 
-// what the flock flies round
 export type Obstacles = {
-  // the island's highest point, and the furthest it reaches from its axis in
-  // each slice of height going down from there
+  // the island's top, and its widest reach from the axis per slice going down
   top: number
   reaches: number[]
-  // three per point down the middle of each fall, top to bottom, and how far
-  // either side of that it reaches
+  // three per point down each fall's middle, and its reach either side
   falls: { middle: Float32Array; halfWidth: number }[]
 }
 
@@ -69,14 +60,12 @@ export type Flock = {
   modes: Uint8Array
   // three per bird, how hard it's being turned this step
   steering: Float32Array
-  // where it's pulled back to when it strays: a ring round the island's
-  // middle, and heights over its top
+  // a ring round the island's middle, and heights over its top
   home: { inner: number; outer: number; low: number; high: number }
   obstacles: Obstacles
 }
 
-// scattered round a band about the island's middle, all heading the same way
-// round it at different speeds
+// scattered round a band, all circling the same way at different speeds
 export function createFlock(
   rng: Rng,
   count: number,
@@ -126,9 +115,7 @@ export function aroundIsland({ positions, terrain }: IslandMesh) {
   return { radius, height: Math.max(...terrain.heights) }
 }
 
-// the island measured slice by slice, ledges and tips and all, and the falls
-// as a line down their middles. a fall is a pair of vertices per row, the
-// same number of rows for each river's
+// the island slice by slice, and the falls as lines down their middles
 export function measureObstacles(
   { positions }: IslandMesh,
   waterfalls: Waterfalls | undefined,
@@ -147,8 +134,7 @@ export function measureObstacles(
       Math.hypot(positions[vertex], positions[vertex + 2]),
     )
   }
-  // a slice can fall between two rows of vertices, and the island's walls run
-  // between them, so each slice takes the wider of itself and the one above
+  // walls run between rows, so a slice takes the wider of it and the one above
   const widened = reaches.map((reach, slice) =>
     Math.max(reach, reaches[slice - 1] ?? 0),
   )
@@ -186,9 +172,7 @@ export function stepFlock(flock: Flock) {
   moveFlock(flock)
 }
 
-// separation, alignment and cohesion for the flying birds, with nothing yet
-// for the rest. every one looks at every other, fine at a few dozen. plain
-// numbers rather than vectors, so a step makes no garbage
+// only flying birds flock. plain numbers, so a step makes no garbage
 export function steerFlock(flock: Flock) {
   const { count, positions, velocities, steering, modes } = flock
   steering.fill(0)
@@ -250,8 +234,7 @@ export function steerFlock(flock: Flock) {
   }
 }
 
-// every bird in the air turned by its steering. only the flying ones have to
-// keep up their speed
+// only the flying ones have to keep up their speed
 export function moveFlock({
   count,
   positions,
@@ -271,8 +254,7 @@ export function moveFlock({
   }
 }
 
-// nothing inside the band, and a pull back growing with how far out of it
-// a bird has got
+// no pull inside the band, then growing with how far out a bird's got
 function steerHome({ positions, steering, home }: Flock, bird: number) {
   const x = positions[bird * 3]
   const y = positions[bird * 3 + 1]
@@ -285,8 +267,7 @@ function steerHome({ positions, steering, home }: Flock, bird: number) {
   steering[bird * 3 + 1] += HOMING * climb
 }
 
-// out from the island's side at the bird's height, up off its top, and away
-// from any fall, each harder the closer the bird is about to get
+// pushed off the island's side and top and the falls, harder the closer it gets
 export function steerClear(
   { positions, velocities, steering, obstacles }: Flock,
   bird: number,

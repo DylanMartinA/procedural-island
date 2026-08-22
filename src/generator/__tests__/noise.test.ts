@@ -2,8 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createNoise2D } from '../noise'
 import { createRng } from '../random'
 
-// a 7x7 spread over negative and positive coords. the offsets keep points off
-// lattice corners, where noise is 0 for every seed
+// the offsets keep points off lattice corners, where noise is 0 for every seed
 const SAMPLE_POINTS = Array.from({ length: 49 }, (_, index) => [
   ((index % 7) - 3) * 7.31 + 0.13,
   (Math.floor(index / 7) - 3) * 5.17 + 0.29,

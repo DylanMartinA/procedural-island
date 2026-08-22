@@ -1,12 +1,9 @@
 import type { Point2 } from './footprint'
 import { computeVertexNormals } from './normals'
 
-// what's needed to decide where things can go on the top, kept apart from
-// the mesh arrays so a renderer can ignore it
+// kept apart from the mesh arrays so a renderer can ignore it
 export type TerrainMetadata = {
-  // vertices 0 to topVertexCount - 1 are the top surface, and the first
-  // topTriangleCount triangles in indices are its faces. the first
-  // rimVertexCount of its vertices are the rim, in order around it
+  // the top's vertices and triangles come first, the rim's vertices first
   topVertexCount: number
   topTriangleCount: number
   rimVertexCount: number
@@ -14,8 +11,7 @@ export type TerrainMetadata = {
   heights: Float32Array
   // degrees from level, 0 on flat ground
   slopes: Float32Array
-  // straight across the footprint to the nearest point on the outline, so 0
-  // all along the rim
+  // straight across the footprint to the outline, so 0 along the rim
   edgeDistances: Float32Array
 }
 
@@ -28,9 +24,7 @@ export function describeTerrain(
   footprint: Point2[],
 ): TerrainMetadata {
   const topVertexCount = points.length
-  // the top's faces only use top vertices, so they get normals of their own.
-  // leaving the sides out gives the rim the slope of the ground running up to
-  // it instead of a blend with the cliff below
+  // top faces only, so the rim gets the ground's slope rather than the cliff's
   const normals = computeVertexNormals(
     positions.subarray(0, topVertexCount * 3),
     indices.subarray(0, topTriangleCount * 3),
@@ -53,8 +47,7 @@ export function describeTerrain(
   }
 }
 
-// checks every edge. the nearest outline point alone can be well off when the
-// point sits beside the middle of a long edge
+// every edge, since the nearest point can be off beside a long edge's middle
 export function distanceToOutline(point: Point2, outline: Point2[]) {
   let nearestSquared = Infinity
   outline.forEach((start, index) => {

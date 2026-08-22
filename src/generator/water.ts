@@ -15,11 +15,7 @@ export type Water = MeshArrays & {
   distances: Float32Array
 }
 
-// the rivers' surfaces, or undefined with none. each is the island's own top
-// triangles round its river, keeping what's under the water and cut off where
-// the ground rises out of it, so the edge follows the banks. flow runs from 0,
-// a dry riverbed and no water at all, to 1. like treeDensity it's a hook for
-// Elaris's growth stages, a river could fill up as its island grows
+// flow 0 is a dry bed with no water, 1 is full. a growth hook like treeDensity
 export function buildWater(
   island: IslandMesh,
   flow: number,
@@ -66,10 +62,7 @@ function addRiverWater(
     const step = distance(middle[index - 1], middle[index])
     fromSource.push(fromSource[index - 1] + step)
   }
-  // the water's level over a point, and how far ground at the given height
-  // there sits over it, under it when negative. past the banks the ground can
-  // drop under the water's level again, so there it counts as at least as far
-  // over as it is past them
+  // past the banks, ground is at least as far over it as it is past them
   function waterAt(point: Point2, ground: number) {
     const level = blendAlongPath(middle, levels, point)
     const { distance } = nearestOnPolyline(point, middle)
@@ -79,8 +72,7 @@ function addRiverWater(
     waterAt(pointOf(vertex), heightOf(vertex)),
   )
 
-  // keyed by top vertex for the wet ones, and past them by the edge a shore
-  // point is on, so neighboring triangles share them
+  // keyed by top vertex, or by edge for shore points, so neighbors share them
   const made = new Map<number, number>()
   function addVertex(key: number, x: number, y: number, z: number) {
     const index = positions.length / 3
@@ -97,9 +89,7 @@ function addRiverWater(
     const { x, y } = pointOf(vertex)
     return addVertex(vertex, x, water[vertex].level, y)
   }
-  // where the ground along an edge comes up out of the water, or the edge
-  // leaves the banks. the level changes along the river, so it's searched for
-  // rather than worked out from the two ends
+  // searched for along the edge, since the level changes along the river
   function shoreVertex(wet: number, dry: number) {
     const key = vertexCount * (1 + Math.min(wet, dry)) + Math.max(wet, dry)
     const known = made.get(key)
@@ -142,10 +132,7 @@ function addRiverWater(
   }
 }
 
-// the water's level over each path vertex, a share of the way from the bed
-// up to the banks that grows with the flow. the banks can rise faster than
-// the bed drops, so it's held to dropping at least half as much as the bed
-// does from one to the next. the bed always drops, so the water stays over it
+// drops at least half as much as the bed each step, since banks can rise faster
 export function riverLevels(island: IslandMesh, river: River, flow: number) {
   const share = WATER_SHARE * Math.min(flow, 1)
   const beds = river.path.map((vertex) => island.positions[vertex * 3 + 1])
@@ -163,10 +150,7 @@ export function riverLevels(island: IslandMesh, river: River, flow: number) {
   return levels
 }
 
-// one value per path vertex blended at a point, each weighted by how close
-// its vertex is. going by the nearest stretch alone jumped from one
-// stretch's values to the next's on the inside of bends, which left shore
-// points under the ground there
+// weighted by closeness, since the nearest stretch alone jumped at bends
 export function blendAlongPath(
   middle: Point2[],
   values: number[],

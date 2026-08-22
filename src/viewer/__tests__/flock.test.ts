@@ -15,8 +15,7 @@ import {
 const AROUND = { radius: 6, height: 1.5 }
 const NOTHING: Obstacles = { top: -Infinity, reaches: [], falls: [] }
 
-// birds at the given spots, flying the given ways
-// with a home that takes in everywhere, so only the flocking rules steer
+// a home that takes in everywhere, so only the flocking rules steer
 function flockOf(birds: { at: number[]; heading: number[] }[]): Flock {
   return {
     count: birds.length,
@@ -160,8 +159,7 @@ describe('flying round the island', () => {
       )
       expect(obstacles.falls.length, `seed ${seed}`).toBe(island.rivers.length)
       const widest = Math.max(...obstacles.reaches)
-      // started and kept down round the cliff right outside it, past the
-      // ledges and through where the falls come down
+      // kept down round the cliff, past the ledges and through the falls
       const flock = createFlock(
         createRng(seed),
         24,

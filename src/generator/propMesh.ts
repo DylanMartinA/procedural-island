@@ -2,11 +2,9 @@ import type { MeshArrays } from './mesh'
 import { computeVertexNormals } from './normals'
 import type { Rgb } from './palette'
 
-// the same layout as an island: srgb from 0 to 1, three per triangle in index
-// order. y is up, and the base sits at y = 0 around the origin
+// the same layout as an island, y up, with the base at y = 0 round the origin
 export type PropMesh = MeshArrays & { faceColors: Float32Array }
 
-// for putting small meshes together a vertex and a triangle at a time.
 // triangles go counter-clockwise seen from outside, like the island's
 export function createMeshBuilder() {
   const positions: number[] = []

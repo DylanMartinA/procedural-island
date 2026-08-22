@@ -1,7 +1,6 @@
 import type { MeshArrays } from './mesh'
 
-// the smallest real triangles across 1000 seeds were about 0.003, so this
-// only catches ones that have actually collapsed
+// only catches triangles that have actually collapsed
 const MIN_TRIANGLE_AREA = 1e-6
 
 // empty means the mesh passed every check
@@ -13,15 +12,13 @@ export function validateMesh(mesh: MeshArrays): string[] {
     ...findDegenerateTriangles(mesh.positions, mesh.indices),
     ...findEdgeProblems(mesh.indices, vertexCount),
   ]
-  // consistent winding alone also passes a mesh that's inside out. faces
-  // pointing outward are what make the enclosed volume come out positive
+  // an inside-out mesh winds consistently too, but has negative volume
   const volume = signedVolume(mesh.positions, mesh.indices)
   if (volume <= 0) problems.push(`signed volume is ${volume}, not positive`)
   return problems
 }
 
-// a vertex no triangle uses gets a 0/0 normal, and NaN slips past the area and
-// volume checks since every comparison with it is false
+// an unused vertex gets a 0/0 normal, and NaN slips past every comparison
 function findNonFiniteVertices(label: string, vectors: Float32Array) {
   const problems: string[] = []
   for (let start = 0; start < vectors.length; start += 3) {
@@ -66,10 +63,7 @@ function findDegenerateTriangles(
   return problems
 }
 
-// a closed surface has every edge on exactly two triangles. one means a hole
-// along that edge, more than two means surfaces pinched together on it. and if
-// the two agree on which side is out, they run along the edge in opposite
-// directions
+// closed: every edge on two triangles, run opposite ways if they agree
 function findEdgeProblems(indices: Uint32Array, vertexCount: number) {
   // keyed lower vertex first, so both directions land on the same entry
   const triangleCounts = new Map<number, number>()
@@ -107,9 +101,7 @@ function signedVolume(positions: Float32Array, indices: Uint32Array) {
     const [aX, aY, aZ] = positions.subarray(a, a + 3)
     const [bX, bY, bZ] = positions.subarray(b, b + 3)
     const [cX, cY, cZ] = positions.subarray(c, c + 3)
-    // a . (b x c) is six times the volume of the tetrahedron from the origin
-    // to the triangle, negative when the triangle faces the origin. over a
-    // closed mesh the parts outside the surface cancel
+    // a . (b x c), six times the signed tetrahedron volume. outside cancels
     sixTimesVolume +=
       aX * (bY * cZ - bZ * cY) +
       aY * (bZ * cX - bX * cZ) +

@@ -69,9 +69,7 @@ describe('poissonDisk', () => {
           widest = Math.max(widest, nearestDistance(samples, point))
         }
       }
-      // candidates only go out to twice the spacing, so a gap wider than that
-      // is a patch the sampling never reached. over 200 footprints the widest
-      // was about 1.2 spacings, or 1.6 right up against the outline
+      // candidates only reach twice the spacing, so wider is a gap
       expect(widest).toBeLessThan(SPACING * 2)
     })
   })

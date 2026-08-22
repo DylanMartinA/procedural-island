@@ -4,20 +4,15 @@ import type { Rng } from './random'
 
 export type Point2 = { x: number; y: number }
 
-// noise reaches about -1, so any irregularity past 1 can push a point through
-// the center and flip that part of the outline inside out
+// past irregularity 1 the noise could push points through the center
 export const MIN_RADIUS_FRACTION = 0.25
 
-// the warp reads the same noise this far out instead of making a noise of its
-// own, so it takes no rng draws and nothing after the footprint shifts
+// reads the same noise this far off, so the warp takes no rng draws
 const WARP_SAMPLE_OFFSET = 31.7
-// read at the radius noise's own frequency, the warp mostly just added more,
-// spikier bumps. at half it reshapes the bumps that are already there
+// at half frequency it reshapes the bumps instead of adding spikier ones
 const WARP_FREQUENCY_RATIO = 0.5
 
-// radians either side of a lobe's center. 0.4 made pointed spurs, 0.9 just
-// broad bulges. at 0.6, over 400 seeds, outlines with lobes had no more thin
-// parts than ones without, so the spurs left come from the noise
+// radians either side of a lobe's center
 const LOBE_HALF_WIDTH = 0.6
 
 export function generateFootprint(rng: Rng, params: IslandParams) {
@@ -33,13 +28,10 @@ export function generateFootprint(rng: Rng, params: IslandParams) {
     const angle = (index / pointCount) * Math.PI * 2
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
-    // walking a circle through the noise instead of a line means the last
-    // point lands back next to the first, no seam at 0/2pi
+    // a circle through the noise, so the last point meets the first seamlessly
     const sampleX = cos * frequency
     const sampleY = sin * frequency
-    // domain warp. two more reads push the sample point around before the
-    // radius is read there, which bunches some bumps together and stretches
-    // others out, so the outline stops being an evenly lumpy circle
+    // domain warp, bunching some bumps together and stretching others out
     const warpSampleX = sampleX * WARP_FREQUENCY_RATIO
     const warpSampleY = sampleY * WARP_FREQUENCY_RATIO
     const warpX = noise(warpSampleX + WARP_SAMPLE_OFFSET, warpSampleY)
@@ -61,9 +53,7 @@ export function generateFootprint(rng: Rng, params: IslandParams) {
   return outline
 }
 
-// distance from the center to the outline, along the ray out through point.
-// the outline is one radius per angle, so exactly one of its edges crosses
-// that ray. point can't be the center itself, which has no direction
+// point can't be the center itself, which has no direction
 export function footprintRadiusAt(footprint: Point2[], point: Point2) {
   const count = footprint.length
   const edge = footprint.findIndex(
@@ -73,8 +63,7 @@ export function footprintRadiusAt(footprint: Point2[], point: Point2) {
   )
   const start = footprint[edge]
   const end = footprint[(edge + 1) % count]
-  // distance * direction = start + s * (end - start), crossed with the edge
-  // to get rid of s
+  // distance * direction = start + s * along, crossed with along to drop s
   const along = { x: end.x - start.x, y: end.y - start.y }
   const length = Math.sqrt(point.x * point.x + point.y * point.y)
   return (cross(start, end) * length) / cross(point, along)
@@ -92,8 +81,7 @@ export function averageRadius(outline: Point2[]) {
   return total / outline.length
 }
 
-// always the same draws whatever the chance, so dragging the chance slider
-// doesn't reshuffle the noise drawn after the footprint
+// the same draws at any chance, so the slider doesn't reshuffle later ones
 function placeLobes(rng: Rng, chance: number) {
   const roll = rng.next()
   const twoLobes = rng.next() < 0.5
@@ -104,8 +92,7 @@ function placeLobes(rng: Rng, chance: number) {
   return twoLobes ? [firstAngle, secondAngle] : [firstAngle]
 }
 
-// raised cosine, 1 at the lobe's center easing to 0 at the half width with no
-// kink where it meets the rest of the outline
+// raised cosine, so a lobe meets the rest of the outline with no kink
 function lobeBump(angle: number, lobeAngle: number) {
   const turn = Math.PI * 2
   // wrapped into [-pi, pi] so a lobe near 0 reaches across the seam
@@ -115,10 +102,7 @@ function lobeBump(angle: number, lobeAngle: number) {
   return (1 + Math.cos((Math.PI * distance) / LOBE_HALF_WIDTH)) / 2
 }
 
-// longer along the axis and narrower across it by the same factor, so the area
-// stays the same. a linear map with a positive determinant (1 here) keeps the
-// points in the same order around the center, so the outline stays one radius
-// per angle
+// determinant 1 keeps the area and the points' order, so it stays star-shaped
 function stretch(point: Point2, axisAngle: number, elongation: number) {
   const axisX = Math.cos(axisAngle)
   const axisY = Math.sin(axisAngle)

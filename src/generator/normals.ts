@@ -1,6 +1,4 @@
-// summing the raw cross products weights each face by its area, since a cross
-// product's length is twice the triangle's area. sums stay in doubles until
-// the final normalize
+// raw cross products weight faces by area. sums stay doubles until the end
 export function computeVertexNormals(
   positions: Float32Array,
   indices: Uint32Array,
@@ -26,8 +24,7 @@ export function computeVertexNormals(
     }
   }
 
-  // sqrt rather than Math.hypot: sqrt is exactly rounded everywhere, hypot
-  // isn't, and a port should land on the same bits
+  // sqrt rather than hypot: sqrt is exactly rounded everywhere, hypot isn't
   const normals = new Float32Array(positions.length)
   for (let vertex = 0; vertex < sums.length; vertex += 3) {
     const x = sums[vertex]

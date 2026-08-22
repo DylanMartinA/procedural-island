@@ -27,8 +27,7 @@ export function generateIsland(
   const footprint = generateFootprint(rng, settings)
   const heightAt = createHeightField(rng, settings)
   const underside = buildUnderside(footprint, rng, settings)
-  // the jitter draws come after everything else, so the top points didn't
-  // move the footprint or the underside for any seed
+  // jitter's drawn last so the top points never move the footprint or underside
   const points = topPoints(footprint, rng, settings)
   const { top, rivers } = addRivers(
     seed,

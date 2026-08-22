@@ -57,8 +57,7 @@ function dot(a: Vec, b: Vec) {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
 }
 
-// moller-trumbore, with the segment and the triangle both open so touching
-// doesn't count
+// moller-trumbore, open at the ends so touching doesn't count
 function segmentCrosses(from: Vec, to: Vec, [a, b, c]: Vec[]) {
   const direction = subtract(to, from)
   const edgeB = subtract(b, a)

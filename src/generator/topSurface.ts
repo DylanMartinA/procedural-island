@@ -4,17 +4,13 @@ import { createNoise2D } from './noise'
 import type { IslandParams } from './params'
 import type { Rng } from './random'
 
-// each octave twice the frequency of the one before
 const HEIGHT_NOISE_LACUNARITY = 2
 
 export type HeightField = (point: Point2, radialFraction: number) => number
 
-// radialFraction runs from 0 at the center to 1 on the outline. makes its
-// noise straight away, so whatever draws from the rng next sees the same state
-// however late the heights get read
+// the noise is made now, so later draws don't depend on when heights are read
 export function createHeightField(rng: Rng, params: IslandParams): HeightField {
-  // one noise under every octave, so the rng hands the underside the same state
-  // it did with a single octave
+  // one noise under every octave, so octaves take no extra rng draws
   const noise = createFbm(createNoise2D(rng), {
     octaves: params.heightNoiseOctaves,
     persistence: params.heightNoisePersistence,
@@ -34,20 +30,15 @@ export function createHeightField(rng: Rng, params: IslandParams): HeightField {
   }
 }
 
-// rounds to the nearest level, so the top comes out as flat tiers with sloped
-// risers between them. the levels are fractions of the plateau height rather
-// than of each island's own height range, so they line up from one island to
-// the next. a flat top has no plateau height to split up
+// levels are fractions of the plateau height so they line up between islands
 function terrace(height: number, params: IslandParams) {
   if (params.terraceSteps === 0 || params.plateauHeight === 0) return height
   const step = params.plateauHeight / params.terraceSteps
-  // js rounds halves up and dart away from zero, which only differ below 0,
-  // and heights never go there
+  // safe to port as Dart's round, since heights are never negative
   return Math.round(height / step) * step
 }
 
-// the outline's own points sit on the rim. everything else is measured against
-// the outline's radius in its own direction
+// the outline's own points sit on the rim
 export function pointHeights(
   points: Point2[],
   footprint: Point2[],
@@ -60,12 +51,11 @@ export function pointHeights(
   })
 }
 
-// 1 across the plateau, easing down to exactly 0 at the rim. smoothstep so the
-// slope is 0 at both ends of the band and the plateau doesn't fold into it
+// smoothstep so the slope is 0 at both ends and the plateau doesn't fold
 function edgeFalloff(radialFraction: number, edgeBand: number) {
   const bandStart = 1 - edgeBand
   if (radialFraction <= bandStart) return 1
-  // measured in from the rim so the rim comes out as exactly 0
+  // measured in from the rim so the rim comes out exactly 0
   const inset = (1 - radialFraction) / edgeBand
   return inset * inset * (3 - 2 * inset)
 }

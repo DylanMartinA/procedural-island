@@ -3,17 +3,13 @@ import type { Point2 } from './footprint'
 // indices into the points passed in, counter-clockwise
 export type Triangle = [number, number, number]
 
-// a triangle plus what's needed to test whether a point is inside its
-// circumcircle. for triangles touching a corner at infinity that circle has
-// opened up into a half-plane, inside meaning normal . (point - origin) > 0
+// a corner at infinity makes it a half-plane: normal . (p - origin) > 0
 type WorkingTriangle = { corners: Triangle } & (
   | { centerX: number; centerY: number; radiusSquared: number }
   | { originX: number; originY: number; normalX: number; normalY: number }
 )
 
-// the corners of the starting triangle, as directions to points infinitely
-// far away. a finite starting triangle, even one 100 times the size of the
-// points, regularly cut triangles off the convex hull
+// directions to corners at infinity. a finite triangle cut some off the hull
 const SUPER_DIRECTIONS: Point2[] = [
   { x: 0, y: 1 },
   { x: -Math.sqrt(3) / 2, y: -0.5 },
@@ -22,10 +18,7 @@ const SUPER_DIRECTIONS: Point2[] = [
 
 type HoleEdge = { from: number; to: number; owner: WorkingTriangle }
 
-// bowyer-watson. starts from a triangle around everything, then adds points
-// one at a time: each one knocks out the triangles whose circumcircle it falls
-// inside, and the hole left behind gets refilled with a fan out to the new
-// point. every triangle gets checked for every point, fine at a few thousand
+// bowyer-watson, testing every triangle for every point
 export function triangulate(points: Point2[]): Triangle[] {
   const pointCount = points.length
   const vertexCount = pointCount + SUPER_DIRECTIONS.length
@@ -35,8 +28,7 @@ export function triangulate(points: Point2[]): Triangle[] {
     return vertex >= pointCount
   }
 
-  // strictly left of the edge going from -> to. an end at infinity makes the
-  // edge a ray along its direction
+  // strictly left of from -> to. an end at infinity makes the edge a ray
   function leftOf(from: number, to: number, point: Point2) {
     if (isSuper(from) && isSuper(to)) return true
     if (isSuper(to)) {
@@ -50,9 +42,7 @@ export function triangulate(points: Point2[]): Triangle[] {
     return turn(points[from], points[to], point) > 0
   }
 
-  // the hole's outline is every edge only one removed triangle has. the rest
-  // sat between two removed triangles, inside the hole. each edge keeps the
-  // direction its triangle went round in
+  // edges only one removed triangle has, each going the way its triangle did
   function holeEdges(removed: Set<WorkingTriangle>) {
     const edges = new Map<number, HoleEdge | null>()
     for (const owner of removed) {
@@ -73,8 +63,7 @@ export function triangulate(points: Point2[]): Triangle[] {
     const superCount = corners.filter(isSuper).length
     if (superCount === 0) return withCircumcircle(points, corners)
     if (superCount === 1) {
-      // turned so the corner at infinity comes last. its circle opens out
-      // into everything left of the edge between the other two
+      // infinite corner last. the circle opens out left of the other two's edge
       const turn = corners.findIndex(isSuper) + 1
       const a = points[corners[turn % 3]]
       const b = points[corners[(turn + 1) % 3]]
@@ -86,8 +75,7 @@ export function triangulate(points: Point2[]): Triangle[] {
         normalY: b.x - a.x,
       }
     }
-    // with two corners at infinity the circle opens out away from the third
-    // direction, through the one real corner
+    // two at infinity: it opens away from the third, through the real corner
     const real = points[corners.find((corner) => !isSuper(corner))!]
     const missing = [top, left, right].find(
       (corner) => !corners.includes(corner),
@@ -114,10 +102,7 @@ export function triangulate(points: Point2[]): Triangle[] {
     const removed = new Set(
       triangles.filter((triangle) => insideCircumcircle(triangle, point)),
     )
-    // points that are nearly on one circle, like an outline with no noise on
-    // it, get circle tests that don't agree with each other, and the hole can
-    // come out with edges the new point isn't left of. the fan off those would
-    // be flipped, so their triangles go back in until every edge faces it
+    // near-cocircular points can make a hole the fan would flip, so regrow it
     let edges = holeEdges(removed)
     let misfits = edges.filter((edge) => !leftOf(edge.from, edge.to, point))
     while (misfits.length > 0) {

@@ -1,16 +1,10 @@
 import { PALETTE, type Rgb } from './palette'
 
-// slope cosines, read off the face normal's y. grass starts giving way to dirt
-// at about 32 degrees and is gone by about 53
+// slope cosines from the normal's y: dirt starts at about 32 degrees, all by 53
 const GRASS_STEEPEST = 0.85
 const DIRT_FLATTEST = 0.6
 
-// three floats per triangle, in index order. a color per vertex blended across
-// every face sharing it, so the strata bands and the dirt smeared out over
-// whole ring gaps. one per face keeps the edges sharp. the top's triangles come
-// first in indices, the rest are the underside. strataStarts are depths below
-// the rim, see Underside. riverbed is the top vertices on rivers' beds, see
-// River
+// three floats per triangle in index order, the top's triangles first
 export function faceColors(
   positions: Float32Array,
   indices: Uint32Array,
@@ -31,9 +25,7 @@ export function faceColors(
       peak = Math.max(peak, height)
       continue
     }
-    // the middle of the face's span rather than its centroid. the two halves of
-    // a quad between rings have their centroids at different depths, and a band
-    // edge falling between them made a row of teeth
+    // the span's middle, not the centroid, or a quad's halves make teeth
     heights[triangle] =
       (Math.min(...cornerHeights) + Math.max(...cornerHeights)) / 2
   }
@@ -88,10 +80,7 @@ function faceNormalY(
   return normalY / length
 }
 
-// a band per stratum, so the colors change where the rock steps in instead
-// of at even shares of the depth. a ledge faces down, the underside of the
-// stratum above it, so it takes that one's color. the last stratum, the one
-// the tips hang from, always gets the last color
+// a band per stratum. a ledge faces down, so it takes the stratum above's color
 function strataColor(depth: number, strataStarts: number[]) {
   const stratum = strataStarts.filter((start) => depth > start).length
   const last = PALETTE.strata.length - 1
