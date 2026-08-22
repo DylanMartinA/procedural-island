@@ -3,8 +3,8 @@
 How the prototype holds up against the brief's success criteria: whether islands stay valid
 across seeds, whether a seed rebuilds the same island, whether islands look like one set, how
 fast generation is, and where the approach runs out. Everything here is for generator version 3,
-which added rivers, the water in them and waterfalls off the rim. The flock of birds is viewer
-only and has a section of its own.
+which added rivers, the water in them and waterfalls off the rim. The birds are viewer only and
+have sections of their own.
 
 ## Validity across seeds
 
@@ -158,8 +158,91 @@ cut through it, and it narrows in coves rather than hanging off them.
 fixed 60 steps a second, held to a band round the island above its top and steering clear of
 the island and the falls. Its starting positions come from a seeded stream, but it lives in
 the viewer, not the generator. In a test that holds the flock down against the cliff, past the
-ledges and through the falls, no bird got inside either over 1200 steps. The bird count is a
-growth-stage hook too.
+ledges and through the falls, no bird got inside either over 1200 steps. The birds now also sit
+in the trees and come and go, which the next section covers.
+
+## Bird behavior
+
+The birds sit in the trees, take off and land, and come and go from out of sight, round a
+population the island's trees put a ceiling on. It's all viewer code, kept clear of Three.js in
+`flock.ts`, `perching.ts` and `arrivals.ts` and stepped together by `birdSim.ts`, so the tests
+and the benchmark run it in Node.
+
+**Perching.** Every tree's top is a perch point, handed back by `scatterProps` along with the
+props. Half the birds round the island start out sat in the trees, as far as the perches go
+round. A sat bird stays 8 to 40 seconds, then climbs out the way it faces and joins the flock
+once it's up at the flock's heights. Each sat bird within 3 units of one taking off on its own
+has an even chance of following it a moment later and heading off its way, so birds often go
+up in small groups. A flying bird looks for a free perch every 10 to 40 seconds, claims it so
+no other bird heads for the same one, and comes in to land, slowing as it nears and folding its
+wings once it's down. When the tree density changes, birds on trees that are still there stay
+put, new trees are free perches, and a bird whose tree went climbs back out, whether it was sat
+on it or on its way down.
+
+**Landing.** Landing birds don't use the flock's island avoidance, which takes everything under
+the top as solid and would push a bird off any perch. Instead a bird comes in at the bottom of
+the flock's band and then down a cone round its perch, two units of height for every unit
+across. The flock flies above the island's top, and from anywhere above the cone a straight
+line in stays above it, so on most ground nothing has to steer a landing bird off the island.
+Checked over 40 islands of each kind, 5 simulated minutes apiece at a population of 30:
+
+| islands                | landings | landing birds below the top                      |
+| ---------------------- | -------- | ------------------------------------------------ |
+| defaults               | 5261     | none, the closest 0.2 units over it              |
+| random params          | 3650     | none, the closest 0.12 units over it             |
+| terraced, 2 to 8 steps | 4522     | one bird, by up to 0.08 units for under a second |
+
+The cone doesn't look at the ground, so a tree just under a riser steeper than the cone can
+have a bird clip the step's edge on the way in, which is what the terraced one was. Nothing
+steers birds round trees either, so one coming in low can pass through another tree's crown.
+
+**Coming and going.** Birds leave and arrive one at a time. A leaving bird is always one in the
+flock, never one sat in a tree, and heads straight out from the island's middle, climbing a
+little. An arriving bird comes straight in from out of sight at the flock's heights, and once
+it's in among the flock it joins it, or half the time goes straight to a free perch. Both
+travel at 2.5 units a second and keep clear of the island and its falls on the way. At the
+usual activity a target's worth of birds arrives every two minutes, and departures get likelier
+with the square of how many birds are round the island, so the two balance at the target and
+pull back toward it from either side. At the target a bird stays two minutes on average.
+Activity scales both, from no comings and goings at 0 to twice as many at 2. Changing the
+population doesn't send birds off or bring them in all at once; the comings and goings drift
+to the new number. The sim starts with as many birds already on their way in as the target's
+rate would have, so a new island doesn't sit thin waiting for the first of them.
+
+**Population.** The target is the population setting, 12 by default and up to 30, but no more
+than the island has trees, so a small or sparse island holds fewer birds whatever it's set to.
+At the defaults, 18 of seeds 0 to 19 have the trees for all 12 (they have 11 to 42). Over half
+an hour on each of seeds 0 to 2 at the defaults, there were 11.6 to 12.2 birds round the island
+on average, 5 to 6 arriving a minute, and about 21 of the flock's 80 birds in use counting the
+ones on their way in or out. The population and activity are growth-stage hooks like tree
+density and the water's flow: an island could draw more birds as it grows.
+
+**Bare islands.** An island with no trees still gets a target of half a bird, so the odd bird
+passes by. Over two hours on each of three bare islands, about one arrived every four minutes,
+and there was a bird round the island 12 to 22% of the time. With nowhere to perch, it flies
+round until it leaves.
+
+**Fading and the camera.** Birds fade by their distance from the camera, starting at 80 units,
+about a third of the way into the viewer's fog, and gone by 120, where the fog would hide 60% of
+one. Measured from the island's middle instead, they faded in plain view when the camera was
+pulled back. With the camera far enough back that the flock itself is past 80 units, the fade
+moves out past the far side of the flock, so birds round the island never fade. Arrivals start
+just past where they'd be fully faded, wherever the camera is.
+
+That makes the bird sim camera dependent: where birds come in from, how long they take to get
+there and when a leaving one is gone all depend on where the camera is, so moving the camera
+changes what the birds do from then on, not only how they look. That's fine for ambient birds,
+which already differ between devices with the frame rate. If two players ever had to see the
+same birds, the travel distances would have to be fixed in the sim and the fade left to the
+renderer.
+
+**Tuning.** Watched in the browser, the population of 12 and the birds' pace looked right as
+they were. The change was the fade, which first ran from 150 to 200 units from the camera,
+where the fog has all but hidden a bird. Birds flew a long way out before they went, so it was
+pulled in to 80 to 120. Over 20 simulated minutes on each of seeds 0 to 9 at the starting
+camera, a leaving bird is now gone 33 to 56 seconds after it sets off (43 median), where at 150
+to 200 it took 65 to 88 (76 median), and an arrival reaches the flock in about 52 seconds
+rather than 84.
 
 ## Performance
 
@@ -198,8 +281,15 @@ spacing of 0.04 and 32 underside rings. All min has no rivers since `maxRivers` 
 - Prop count follows the island's area, since placements are a fixed world unit apart. A
   radius 16 island at full density carries about 400 to 600 props, and rivers take some of
   the ground they would have had.
-- One step of the flock at its most, 80 birds round a default island and its falls, takes
-  0.16 ms median and 0.18 ms at the 95th percentile. At 60 steps a second that's one a frame.
+- The birds were timed in a later session, with the machine back to full speed (the densest
+  preset's terrain took 148 ms median there, against 298 ms in the table), so their numbers
+  compare with each other, not with the table's. The benchmark runs them round the first
+  default island with trees for 30 birds, seed 3 with 35. One step of the whole bird sim, at a
+  population of 30 and the starting camera, takes 0.036 ms median and 0.044 ms at the 95th
+  percentile, with about 50 of the flock's 80 birds in use. At twice the usual activity, with
+  more of them on their way in or out, it's 0.058 and 0.068 ms, with about 71 in use and up
+  to 78. All 80 flying in the flock at once, the most it could ever have in the air, takes
+  0.086 and 0.089 ms. At 60 steps a second that's one step a frame.
 
 The viewer gives every face its own three vertices so the face colors don't blend, so a
 default island is about 7800 vertices and 280 KB of positions, normals and colors on the GPU.
@@ -248,16 +338,21 @@ generate off the UI thread (a web worker, or a Dart isolate).
 - **Triangles and draws.** The water adds a few hundred triangles per island and each fall 48,
   next to an island of about 2600. Water, falls, mist and birds are four draw calls on top of
   the island's seven.
-- **The flock.** Every bird checks every other each step, so its cost grows with the square
-  of the count. 0.16 ms a step for 80 birds on an M4 is probably around a millisecond on a
-  mid-range phone, at one step a frame. The flap is done on the GPU and only the instance
-  matrices go up each frame, 80 of them.
+- **The birds.** Every flying bird checks every other flying bird each step, so that part
+  grows with the square of how many are in the flock. Perching, landing and the comings and
+  goings are one pass over the birds each, and birds on their way in or out skip the flocking
+  but still steer clear of the island. The whole sim at a population of 30 takes 0.04 to
+  0.06 ms a step on an M4, so probably a few tenths of a millisecond on a mid-range phone, at
+  one step a frame. The flap and the wing fold are done on the GPU, and each frame uploads 80
+  instance matrices and a fold and a fade for each bird. The birds are drawn blended so they
+  can fade, but they're small on screen next to the falls and the mist.
 - **Animation.** The ripples move the water's few hundred vertices on the CPU each frame, and
   the streaks and mist rewrite a few hundred alphas and positions. Cheap, but they could move
   into shaders like the flap if a phone needs the time back.
-- **Dart.** The flock, the water animation and the bird mesh's flap would all need porting
+- **Dart.** The bird sim, the water animation and the bird mesh's flap would all need porting
   along with the generator for route 2. The bird mesh and the water are generator output and
-  covered by the same rules; the flock and the animations are viewer code, about 450 lines without comments.
+  covered by the same rules; the bird sim and the animations are viewer code, about 1000 lines
+  without comments, 700 of them the bird sim.
 
 ### Route 1: the Three.js viewer in a WebView
 
@@ -363,8 +458,13 @@ so starting with one doesn't block the other.
 - **Water.** It's the top's own triangles, so its edge is only as fine as the triangulation.
   The ripples, the streaks down the falls and the mist's drift are viewer animation, not
   generator output.
-- **Birds.** The flock is viewer only. It starts from a seeded stream and steps at a fixed
-  rate, but how many steps it has taken by a given moment depends on the frame rate, so two
-  devices won't show the same birds in the same places. It steers round the widest the island
-  reaches at each height, so it keeps further off stretched islands than it needs to.
+- **Birds.** The birds are viewer only. They start from a seeded stream and step at a fixed
+  rate, but how many steps they've taken by a given moment depends on the frame rate, and
+  where they come and go depends on the camera, so two devices won't show the same birds in
+  the same places. The flock steers round the widest the island reaches at each height, so it
+  keeps further off stretched islands than it needs to. Landing birds don't steer round
+  anything, and rely on the glide cone staying over the ground, which a steep riser right by a
+  tree can break. With the population and activity both at their most, all 80 of the flock's
+  birds are in use 5 to 8% of the time, mostly on their way in or out, and an arrival waits
+  for one to come free, so the population sits a little under 30.
 - **Measurements.** All timings are desktop V8. Nothing has been run on a phone yet.
