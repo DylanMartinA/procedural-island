@@ -1,30 +1,37 @@
 # Procedural Island
 
-> This repository was rebuilt in 2026 from an earlier prototype. Commit dates follow a
-> reconstructed timeline of the original work rather than when these commits were made.
+A TypeScript generator for low-poly floating islands. Each seed shapes the terrain, carves
+rivers and places trees and rocks. The Three.js viewer adds flowing water and flocks of gulls.
 
-A prototype that generates low-poly 3D floating islands from a numeric seed, built as a
-feasibility study for Elaris. Elaris is a recycling app where every user gets a small island of
-their own that becomes more lush as they recycle. Rather than modeling an island per account,
-the app would generate one from a seed: a complete landmass, underside included, with its own
-outline and terrain, up to two rivers running off the rim in waterfalls, but the same art style
-as every other island. In the viewer, gulls circle it, perch in its trees and come and go. The
-same seed, params and generator version always rebuild the same island, so those are all the
-app has to store. This repo is standalone and doesn't depend on anything else in Elaris.
+![Seed 89 with two rivers, waterfalls and a flock of gulls](docs/island-seed-89.png)
 
-The questions it's here to answer are whether the islands look good, whether generating them
-is fast enough for a phone, and whether there's room to place trees and other details on the
-terrain. [EVALUATION.md](EVALUATION.md) has the results: the seed sweep, reproducibility across
-JavaScript engines, how consistent the islands look, the rivers, water and birds, the
-benchmark, the routes into a Flutter app, and where the approach runs out.
+[Run the viewer](#setup) · [Explore the controls](#using-the-viewer) · [Read the evaluation](EVALUATION.md)
+
+> **Project history**
+> I rebuilt an earlier prototype in 2026. The dates on the reconstructed commits
+> reflect the original project timeline and may differ from when I created those commits.
+
+## Why generate islands?
+
+I built this prototype for Elaris to explore how a virtual island could grow as someone
+recycles. Saving just the seed, parameters and generator version lets the app recreate
+the same landscape without storing a 3D model for each person.
+
+The [evaluation](EVALUATION.md) covers 3,000 generated islands, checks whether the same seed
+produces identical geometry across JavaScript engines, and estimates the cost of generating
+an island on a phone.
 
 ## Setup
 
-Requires Node 22.12 or newer.
+With Node.js 24 installed, run these commands from the repository root.
 
 ```sh
-npm install
+npm ci
+npm run dev
 ```
+
+Open the address Vite prints and add `?seed=89` to see the island above. Turn on **compare
+seeds** to compare 16 islands, then click one to explore it.
 
 ## Commands
 

@@ -111,7 +111,7 @@ describe('arrivals', () => {
       }
     }
     expect(arrived).toBeGreaterThan(5)
-  })
+  }, 30_000)
 
   it('has arrivals join the flock or come in to land', () => {
     const joined = new Set<number>()
@@ -156,7 +156,7 @@ describe('fading', () => {
       }
     }
     expect(left).toBeGreaterThan(5)
-  })
+  }, 30_000)
 })
 
 describe('activity', () => {

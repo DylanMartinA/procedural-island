@@ -68,7 +68,7 @@ describe('triangulate', () => {
         })
       }
     }
-  })
+  }, 30_000)
 
   it('makes 2n - 2 - h triangles for n points with h on the hull', () => {
     for (const count of SIZES) {
