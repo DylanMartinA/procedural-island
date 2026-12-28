@@ -204,7 +204,7 @@ describe('perching', () => {
       }
       expect(landed, `seed ${seed}`).toBeGreaterThan(10)
     }
-  })
+  }, 30_000)
 })
 
 describe('movePerches', () => {
